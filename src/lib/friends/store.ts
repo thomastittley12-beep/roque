@@ -63,8 +63,9 @@ const clean = (r: Partie): Partie => ({
 
 /** Partie affichée en ce moment, d'après l'adresse. */
 const onScreen = (): string | undefined => /^#\/amis\/partie\/([0-9a-f-]{36})/.exec(location.hash)?.[1];
-/** Ces écrans montrent déjà les demandes et les défis. */
 const onList = (): boolean => /^#\/(amis|ajouter\/[^/]*)$/.test(location.hash);
+/** Comme la liste d'amis, l'accueil montre déjà ce qui attend une réponse. */
+const shown = (): boolean => onList() || /^(#\/?)?$/.test(location.hash);
 
 function announce(old: Partie | undefined, p: Partie, me: string) {
   const here = onScreen();
@@ -75,7 +76,7 @@ function announce(old: Partie | undefined, p: Partie, me: string) {
     play('bon');
     // Après une partie, la revanche se demande sur l'écran de fin.
     const at = here && now().games[here];
-    if (onList() || (at && at.statut === 'finie' && foeName(at, me) === foe)) return;
+    if (shown() || (at && at.statut === 'finie' && foeName(at, me) === foe)) return;
     toast(`${foe} te défie : ${cadenceOf(p).toLowerCase()}`, 'info', see('Voir'));
   } else if (old?.statut === 'defi' && p.par === me && p.statut === 'en-cours') {
     play('bon');
@@ -84,7 +85,7 @@ function announce(old: Partie | undefined, p: Partie, me: string) {
     toast(`${foe} accepte ton défi !`, 'ok', see('Jouer'));
   } else if (old?.statut === 'defi' && p.par === me && p.raison === 'refus') toast(`${foe} ne peut pas jouer pour l’instant`);
   else if (old?.statut === 'en-cours' && p.statut === 'finie') toast(`Ta partie contre ${foe} est terminée`, 'info', see('Voir'));
-  else if (old && old.coups !== p.coups && mineToMove(p, me)) { play('coup'); if (!onList()) toast(`À toi de jouer contre ${foe}`, 'info', see('Jouer')); }
+  else if (old && old.coups !== p.coups && mineToMove(p, me)) { play('coup'); if (!shown()) toast(`À toi de jouer contre ${foe}`, 'info', see('Jouer')); }
 }
 
 export function receiveGame(raw: Partie): void {
@@ -110,9 +111,8 @@ export function receiveLink(l: Link): void {
   if (!loaded || old?.statut === l.statut) return;
   const f = friendOf(l, me);
   if (l.statut === 'amis') void beat();
-  if (onList()) { if (l.statut !== 'fin' && !(l.statut === 'amis' && !f.mine)) play('bon'); return; }
-  if (l.statut === 'attente' && !f.mine) { play('bon'); toast(`${f.name} veut être ton ami`, 'info', { label: 'Voir', run: () => go('/amis') }); }
-  if (l.statut === 'amis' && f.mine) { play('bon'); toast(`${f.name} accepte ta demande !`, 'ok', { label: 'Voir', run: () => go('/amis') }); }
+  if (l.statut === 'attente' && !f.mine) { play('bon'); if (!shown()) toast(`${f.name} veut être ton ami`, 'info', { label: 'Voir', run: () => go('/amis') }); }
+  if (l.statut === 'amis' && f.mine) { play('bon'); if (!onList()) toast(`${f.name} accepte ta demande !`, 'ok', { label: 'Voir', run: () => go('/amis') }); }
 }
 
 const receive = (r: Reply | Refusal) => { if (r.partie) receiveGame(r.partie); if ('amitie' in r && r.amitie) receiveLink(r.amitie); };
