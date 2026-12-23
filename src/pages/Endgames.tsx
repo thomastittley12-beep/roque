@@ -88,7 +88,8 @@ function Play({ e }: { e: Endgame }) {
       const a = await stockfish().search(r.ply.fen, { movetime: 450, signal: ctl.current?.signal });
       const s = a.lines[0].score;
       const x = expected(s, e.me);
-      const slipped = e.goal === 'gagner' ? x < 0.8 && !(isMate(s) && x === 1) : x < 0.22;
+      // Deux fous contre un roi ne valent que +3 pour le petit réseau, alors que c'est gagné : le seuil reste bas.
+      const slipped = e.goal === 'gagner' ? x < 0.62 : x < 0.22;
       if (slipped) {
         clean.current = false;
         setSt('rate'); play('rate');

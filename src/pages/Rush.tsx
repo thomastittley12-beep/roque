@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, RotateCcw, X } from 'lucide-react';
+import { Check, Eye, RotateCcw, X } from 'lucide-react';
 import { BotFace } from '../components/BotFace';
 import { PuzzleBoard } from '../components/PuzzleBoard';
 import { Button, Coach, Empty, Header, Segmented } from '../components/ui';
 import type { Color } from '../lib/chess/core';
 import { BOTS } from '../lib/coach/bots';
 import type { RunMode } from '../lib/db/types';
+import { dec } from '../lib/format';
 import { useInterval, useWakeLock } from '../lib/hooks';
 import { simulate, type Rival } from '../lib/puzzles/battle';
 import { rushPack } from '../lib/puzzles/load';
@@ -117,6 +118,11 @@ export function Rush({ mode: raw }: { mode?: string }) {
             {rival && <><span>à</span><div><b className="huge num">{foeScore}</b><small>{rival.bot.name}</small></div></>}
             {!rival && <div><b className="huge num dim">{summary?.best ?? '–'}</b><small>record</small></div>}
           </div>
+          {score > 0 && <div className="trio tiles">
+            <div className="card"><small>Meilleure série</small><b className="big num">{longest(tried)}</b></div>
+            <div className="card"><small>Le plus dur</small><b className="big num">{Math.max(...tried.filter((t) => t.ok).map((t) => t.puzzle.rating))}</b></div>
+            <div className="card"><small>Par problème</small><b className="big num">{dec(tried.reduce((s, t) => s + t.ms, 0) / tried.length / 1000)} s</b></div>
+          </div>}
           <Button kind="go" big wide icon={<RotateCcw size={21} />} onClick={() => { load(); setStage('pret'); }}>Rejouer</Button>
           {failed.length > 0 && <Button wide icon={<Eye size={20} />} onClick={() => { setQueue(failed); go('/puzzles/revoir'); }}>Revoir {failed.length > 1 ? `les ${failed.length} ratés` : 'le raté'}</Button>}
         </main>
@@ -135,9 +141,15 @@ export function Rush({ mode: raw }: { mode?: string }) {
           </div>
           {pack && <PuzzleBoard key={i} puzzle={pack[i]} fast onReady={setSide} onDone={onDone} />}
         </div>
+        <Trail tried={tried} />
       </div>
     </div>
   );
 }
 
+/** Tout le parcours, avec le niveau de chaque problème. */
+const Trail = ({ tried }: { tried: Tried[] }) => (
+  <div className="trail run">{tried.slice(-24).map((t, i) => <span key={i}><i className={t.ok ? 'ok' : 'no'}>{t.ok ? <Check size={15} strokeWidth={3} /> : <X size={15} strokeWidth={3} />}</i><small className="num">{t.puzzle.rating}</small></span>)}</div>
+);
+const longest = (list: Tried[]) => list.reduce((s, t) => { const run = t.ok ? s.run + 1 : 0; return { run, best: Math.max(s.best, run) }; }, { run: 0, best: 0 }).best;
 const Strikes = ({ n }: { n: number }) => <span className="strikes" aria-label={`${n} erreur${n > 1 ? 's' : ''} sur 3`}>{[0, 1, 2].map((k) => <X key={k} size={18} strokeWidth={4} className={k < n ? 'on' : ''} />)}</span>;

@@ -46,19 +46,20 @@ export function Board(p: BoardProps) {
   const coordsOn = useApp((s) => s.profile.settings.coords);
   const coords = p.coords ?? coordsOn;
   const [promo, setPromo] = useState<{ from: string; to: string; color: Color }>();
-  const pos = useMemo(() => posFromFen(p.fen), [p.fen]);
+  // L'échiquier vide du jeu de vision n'est pas une position légale.
+  const pos = useMemo(() => { try { return posFromFen(p.fen); } catch { return undefined; } }, [p.fen]);
 
   const base = (): Config => ({
     fen: p.fen,
     orientation: side,
-    turnColor: pos.turn,
-    check: pos.isCheck() ? pos.turn : false,
+    turnColor: pos?.turn ?? 'white',
+    check: pos?.isCheck() ? pos.turn : false,
     lastMove: p.last ? ([p.last.slice(0, 2), p.last.slice(2, 4)] as Key[]) : undefined,
     coordinates: coords,
     movable: {
       free: false,
       color: p.play ?? undefined,
-      dests: p.play ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
+      dests: p.play && pos ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
       showDests: true,
     },
   });
@@ -95,7 +96,12 @@ export function Board(p: BoardProps) {
     });
     a.state.movable.events.after = handle;
     api.current = a;
-    return () => { a.destroy(); api.current = undefined; };
+    // Chessground garde la position de l'échiquier en mémoire : on la relit à chaque toucher, au cas où la page a bougé.
+    const box = el.current!;
+    const fresh = () => a.state.dom.bounds.clear();
+    box.addEventListener('touchstart', fresh, { capture: true, passive: true });
+    box.addEventListener('mousedown', fresh, { capture: true });
+    return () => { box.removeEventListener('touchstart', fresh, { capture: true }); box.removeEventListener('mousedown', fresh, { capture: true }); a.destroy(); api.current = undefined; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -122,7 +128,7 @@ export function Board(p: BoardProps) {
   }, [tintKey]);
 
   return (
-    <div className="board" role="group" aria-label={p.label ?? 'Échiquier'}>
+    <div className="board" role="group" aria-label={p.label ?? 'Échiquier'} data-fen={p.fen}>
       <div className="cg-wrap" ref={el} />
       {promo && (
         <PromoPicker

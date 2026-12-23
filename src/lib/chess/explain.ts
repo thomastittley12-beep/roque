@@ -177,7 +177,7 @@ export function ideas(before: Chess, move: NormalMove, opts: { scoreAfter?: Scor
     const foeSq = reach.intersect(next.board[them]).first();
     const ownSq = reach.intersect(next.board[us]).first();
     if (foeSq !== undefined) add('centre', 27, (t) => `${t.verb('contestes', 'conteste')} le centre en attaquant ${t.foe('pawn', foeSq)}`, [to, foeSq]);
-    else if (ownSq !== undefined) add('centre', 23, (t) => `${t.verb('soutiens', 'soutient')} ${t.own('pawn', ownSq)}`, [to, ownSq]);
+    else if (ownSq !== undefined && ownSq !== saved?.sq) add('centre', 23, (t) => `${t.verb('soutiens', 'soutient')} ${t.own('pawn', ownSq)}`, [to, ownSq]);
   }
   if (piece.role === 'pawn' && !move.promotion && relRank(to, us) >= 4 && isPassed(next.board, to, us)) {
     const left = 7 - relRank(to, us);

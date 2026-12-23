@@ -36,7 +36,7 @@ export function statsOf(all: GameRow[]): Stats {
     for (const [t, n] of Object.entries(g.summary!.tags)) tags.set(t as Tag, (tags.get(t as Tag) ?? 0) + n);
     for (const [c, n] of Object.entries(g.summary!.counts[g.me!])) cls.set(c as Cls, (cls.get(c as Cls) ?? 0) + n);
     // On regroupe par famille : « Italienne : variante X » compte avec « Italienne ».
-    const name = g.summary!.opening?.name.split(/ ?[:,]/)[0];
+    const name = g.summary!.opening?.name.split(/\s?[:,]/)[0];
     if (name) {
       const o = ops.get(name) ?? { n: 0, pts: 0, acc: 0 };
       o.n++; o.pts += pts[i] ?? 0.5; o.acc += g.summary!.accuracy[g.me!];

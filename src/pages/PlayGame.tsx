@@ -50,7 +50,7 @@ function Table({ init }: { init: LiveGame }) {
   const bot: Bot | undefined = init.bot ? botById(init.bot) : undefined;
   const me = init.me;
   const foe = other(me);
-  const foeName = bot?.name ?? `Adversaire ${init.elo}`;
+  const foeName = bot?.name ?? 'Adversaire';
 
   const [plies, setPlies] = useState<Ply[]>(init.plies);
   const [idx, setIdx] = useState(init.plies.length - 1);
@@ -246,7 +246,7 @@ function Table({ init }: { init: LiveGame }) {
       setMarks((m) => ({ ...m, [i]: cls }));
       const serious = cls === 'gaffe' || cls === 'erreur';
       // Le coach ne donne pas la réponse tout de suite : il laisse d'abord chercher.
-      const text = serious ? ex.text.replace(/ ?Mieux :.*$/, '') || 'Ce coup te coûte cher.' : ex.text;
+      const text = serious ? ex.text.replace(/\s?Mieux\s:.*$/, '') || 'Ce coup te coûte cher.' : ex.text;
       setBubble({
         mood: cls === 'brillant' || cls === 'superbe' ? 'fier' : serious ? 'inquiet' : cls === 'imprecision' ? 'pensif' : 'content',
         badge: <><ClsIcon cls={cls} /><span>{showSan(r.ply.san)} : {CLASSES[cls].label.toLowerCase()}</span>{st.evalBar && <EvalPill score={after.lines[0].score} />}</>,

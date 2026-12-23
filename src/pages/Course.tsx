@@ -40,7 +40,7 @@ export function Course({ id }: { id: string }) {
           <div key={l.id} className="with-end">
             <button type="button" className="row" onClick={() => setJob({ lines: [l], learn: !l.card })}>
               <span className={`step ${l.card ? 'ok' : ''}`}>{l.card ? <Check size={19} strokeWidth={3} /> : <Play size={17} />}</span>
-              <span className="row-main"><b>{l.name}</b><small>{l.card ? `À revoir ${until(l.card.srs.due)}` : l.plies.slice(0, 8).map((p, i) => `${i % 2 ? '' : `${i / 2 + 1}.`}${showSan(p.san)}`).join(' ')}…</small></span>
+              <span className="row-main"><b>{l.name}</b><small>{l.card ? `À revoir ${until(l.card.srs.due)}` : `${l.plies.slice(0, 8).map((p, i) => `${i % 2 ? '' : `${i / 2 + 1}.`}${showSan(p.san)}`).join(' ')}…`}</small></span>
             </button>
             {id === MINE && <IconButton label={`Supprimer ${l.name}`} onClick={() => void remove('cards', l.id)}><Trash2 size={19} /></IconButton>}
           </div>

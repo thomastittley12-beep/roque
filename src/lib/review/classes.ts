@@ -14,7 +14,7 @@ export const CLASSES: Record<Cls, ClsInfo> = {
   force: { label: 'Forcé', many: 'Forcés', color: '#8d9299', glyph: '→' },
   imprecision: { label: 'Imprécision', many: 'Imprécisions', color: '#e8b931', glyph: '?!', bad: true },
   erreur: { label: 'Erreur', many: 'Erreurs', color: '#ec8a3a', glyph: '?', bad: true },
-  manque: { label: 'Occasion ratée', many: 'Occasions ratées', color: '#e86a6a', glyph: '×', bad: true },
+  manque: { label: 'Occasion ratée', many: 'Ratés', color: '#e86a6a', glyph: '×', bad: true },
   gaffe: { label: 'Gaffe', many: 'Gaffes', color: '#d93a35', glyph: '??', bad: true },
 };
 

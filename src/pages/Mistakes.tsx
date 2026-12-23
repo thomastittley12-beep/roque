@@ -89,7 +89,7 @@ export function Mistakes() {
     setView({ fen: r.ply.fen, last: uci, mark: { square, cls: ok ? 'excellent' : 'manque' } });
     if (ok) { win(r.ply.san, false); return; }
     play('rate'); setSt('rate');
-    setText(uci === card.info.played ? `C’est le coup de ta partie. ${(card.info.text ?? '').replace(/ ?Mieux :.*$/, '')}` : 'Pas encore. Regarde les échecs, les prises et les menaces.');
+    setText(uci === card.info.played ? `C’est le coup de ta partie. ${(card.info.text ?? '').replace(/\s?Mieux\s:.*$/, '')}` : 'Pas encore. Regarde les échecs, les prises et les menaces.');
     void grade('rate');
   };
   const best = card.solution[0];
@@ -105,7 +105,7 @@ export function Mistakes() {
       <div className="stage">
         <div className="stage-main">
           <Coach compact mood={st === 'juste' ? 'fier' : st === 'rate' ? 'inquiet' : 'pensif'} badge={st === 'juste' ? <span className="ok">Trouvé !</span> : st === 'rate' ? <span className="no">Pas ce coup-là</span> : st === 'montre' ? 'La solution' : 'Une position de ta partie'}>
-            {st === 'joue' ? (hint ? hintFor(card.fen, best).text : 'Ici, tu t’étais trompé de route. Que joues-tu cette fois ?') : st === 'verifie' ? 'Voyons voir…' : text}
+            {st === 'joue' ? (hint ? hintFor(card.fen, best).text : 'Ici, ton coup t’avait coûté cher. Que joues-tu cette fois ?') : st === 'verifie' ? 'Voyons voir…' : text}
           </Coach>
           <Board fen={view.fen} last={view.last} mark={view.mark} side={me} play={st === 'joue' ? me : null} onMove={onMove} arrows={arrows} tint={hint === 1 && st === 'joue' ? { [best.slice(0, 2)]: 'indice' } : undefined} />
         </div>

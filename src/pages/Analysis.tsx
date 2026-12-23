@@ -62,7 +62,7 @@ export function Analysis({ query }: { query: URLSearchParams }) {
   };
   return (
     <div className="page">
-      <Header title="Analyse" parent="/entrainer" actions={<>
+      <Header title={<>Analyse <small className="num">{live ? `prof. ${live.depth}` : ''}</small></>} parent="/entrainer" actions={<>
         <IconButton label="Tourner l'échiquier" onClick={() => setSide(other(side))}><ArrowUpDown size={21} /></IconButton>
         <IconButton label="Position et options" onClick={() => setSheet(true)}><Settings2 size={22} /></IconButton>
       </>} />
@@ -91,7 +91,6 @@ export function Analysis({ query }: { query: URLSearchParams }) {
               : <button key={k.node.id} type="button" className="mv" aria-current={k.node === cur ? 'step' : undefined} onClick={() => setCur(k.node)}>{k.no && <span className="no">{k.no}</span>}{showSan(k.node.ply!.san)}</button>))}
           </div>
           <div className="bottom">
-            {live && <p className="center"><small className="num">Stockfish, profondeur {live.depth}</small></p>}
             <Nav idx={cur.depth - 1} max={line.length - 1} onSelect={(i) => to(i < 0 ? root : line[i])}>
               <IconButton label="Effacer à partir d’ici" disabled={!cur.ply} onClick={() => setCur(cut(cur))}><Trash2 size={20} /></IconButton>
             </Nav>

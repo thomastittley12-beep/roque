@@ -39,5 +39,5 @@ export async function explainMiss(before: Solving, uci: string, signal?: AbortSi
   const losing = mover === 'white' ? s < -80 : s > 80;
   if (!losing) return 'Ce coup est jouable, mais il y a bien plus fort.';
   const x = explainMove({ fen, uci, cls: 'gaffe', mine: true, bestPv: [], replyPv: e.lines[0].pv, before: mover === 'white' ? 300 : -300, after: s });
-  return x.text.replace(/ ?Mieux :.*$/, '').replace(/^Tes chances passent.*$/, 'Ce coup laisse filer l’avantage.');
+  return x.text.replace(/\s?Mieux\s:.*$/, '').replace(/^Tes chances passent.*$/, 'Ce coup laisse filer l’avantage.');
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, ArrowUpDown, Users } from 'lucide-react';
 import { chessgroundDests } from 'chessops/compat';
 import { Board, type Arrow } from '../components/Board';
@@ -72,6 +72,8 @@ export function Openings({ query }: { query: URLSearchParams }) {
     if (plies[idx + 1]?.uci !== r.ply.uci) setPlies([...plies.slice(0, idx + 1), r.ply]);
     setIdx(idx + 1);
   };
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { list.current?.scrollTo(0, 0); }, [fen, human]);
   const best = ev?.lines[0]?.pv[0];
   const arrows: Arrow[] = best ? [{ from: best.slice(0, 2), to: best.slice(2, 4), brush: 'idee' }] : [];
   const inBook = idx < 0 || !!book?.has(epdOfFen(fen));
@@ -88,7 +90,7 @@ export function Openings({ query }: { query: URLSearchParams }) {
         </div>
         <div className="stage-side">
           {plies.length > 0 && <Moves plies={plies} idx={idx} onSelect={setIdx} />}
-          <div className="scroll list op">
+          <div className="scroll list op" ref={list}>
             {rows.map((r) => (
               <button key={r.uci} type="button" className="row" onClick={() => push(r.uci)}>
                 <b className="op-san">{showSan(r.san)}</b>

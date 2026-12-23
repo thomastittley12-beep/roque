@@ -210,7 +210,7 @@ function Walk({ game, parsed, review, me }: Data) {
       if (!e || loss <= 0.03) { good(`${showSan(r.ply.san)} fonctionne aussi très bien.`); return; }
       const why = explainMove({ fen: retry.fen, uci, cls: loss > 0.2 ? 'gaffe' : loss > 0.1 ? 'erreur' : 'imprecision', mine: true, bestPv: st.pv, replyPv: e.lines[0].pv, before: st.s, after: e.lines[0].score });
       play('rate');
-      setRetry({ ...retry, status: 'non', fen: r.ply.fen, last: uci, uci, text: why.text.replace(/ ?Mieux :.*$/, '') || 'Ce n’est pas encore ça.' });
+      setRetry({ ...retry, status: 'non', fen: r.ply.fen, last: uci, uci, text: why.text.replace(/\s?Mieux\s:.*$/, '') || 'Ce n’est pas encore ça.' });
       return;
     }
     if (branch) { setBranch({ ...branch, plies: [...branch.plies.slice(0, branch.i + 1), r.ply], i: branch.i + 1 }); return; }

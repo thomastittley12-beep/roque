@@ -3,12 +3,14 @@
   --text: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  --step: 8px;
   --r: 12px;
   --go: #4d9a5b; --go-hi: #58a867; --go-edge: #2f6d3e;
   --brick: #d9744a; --gold: #e8b931;
   --ok: #6fb676; --bad: #e5655c;
   --data: #d9744a; --win: #62b070; --loss: #bf4a2e;
 }
+@media (min-resolution: 2dppx) { :root { --step: 4px; } } @media (min-resolution: 3dppx) { :root { --step: calc(8px / 3); } }
 html[data-theme='sombre'] {
   color-scheme: dark;
   --bg: #262421; --bg2: #312e2a; --bg3: #3d3934; --bg4: #4a453f; --line: #413c36; --edge: #1b1917;
@@ -163,13 +165,16 @@ cg-board square.faux { background: rgba(217, 58, 53, .6); }
 
 /* Écrans d'échiquier */
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.stage.review { --rest: 372px; } .stage.game { --rest: 372px; } .stage.explorer { --rest: 318px; } .stage.analysis { --rest: 372px; } .stage.vision { --rest: 306px; } .stage.rush { --rest: 132px; }
-.stage-main { display: flex; flex-direction: column; width: 100%; max-width: var(--size); margin-inline: auto; --size: min(100vw, calc(100dvh - var(--rest, 226px))); }
+.stage.review { --rest: 372px; } .stage.game { --rest: 372px; } .stage.explorer { --rest: 318px; } .stage.analysis { --rest: 368px; } .stage.vision { --rest: 306px; } .stage.rush { --rest: 132px; }
+.stage-main { display: flex; flex-direction: column; width: 100%; align-items: center; --size: min(100vw, calc(100dvh - var(--rest, 226px) - var(--safe-t) - var(--safe-b))); }
+.stage-main > * { width: 100%; max-width: var(--size); } .stage-main > .coach, .stage-main > .race, .stage-main > .op-name { max-width: 640px; }
+/* Même arrondi que chessground, pour que la barre d'évaluation tombe juste au bord. */
+@supports (width: round(down, 9px, 8px)) { .stage-main { --size: round(down, min(100vw, calc(100dvh - var(--rest, 226px) - var(--safe-t) - var(--safe-b))), var(--step)); } }
 .stage-side { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px calc(10px + var(--safe-b)); width: 100%; max-width: 640px; margin-inline: auto; }
-.stage-main > .coach { padding: 2px 10px 8px 4px; }
+.stage-main > .coach { padding: 2px 10px 8px 6px; min-height: 92px; flex: none; }
 /* Hauteur fixe : l'échiquier ne saute pas d'un commentaire à l'autre. */
-.stage.review .coach, .stage.game .coach { height: 122px; flex: none; } .stage.review .bubble, .stage.game .bubble { max-height: 100%; overflow-y: auto; scrollbar-width: none; }
-.stage.review .bubble-text, .stage.game .bubble-text { font-size: 14.5px; line-height: 1.32; }
+:is(.stage.review, .stage.game, .stage.analysis) .coach { height: 122px; } :is(.stage.review, .stage.game, .stage.analysis) .bubble { max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+:is(.stage.review, .stage.game, .stage.analysis) .bubble-text { font-size: 14.5px; line-height: 1.32; }
 .stage-side > .bottom { margin-top: auto; display: grid; gap: 8px; }
 .scroll { overflow-y: auto; min-height: 0; }
 .tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
@@ -280,6 +285,7 @@ h3 + .chips { margin-top: 8px; }
 .chips button.on { background: var(--go); color: #fff; }
 .timer { font: 700 17px/1 var(--display); padding: 0 8px; color: var(--ink2); }
 .trail { display: flex; gap: 5px; justify-content: center; }
+.trail.run { flex-wrap: wrap; gap: 8px 6px; padding: 14px 10px; } .trail.run span { display: grid; justify-items: center; gap: 2px; width: 34px; } .trail.run small { font-size: 11px; }
 .trail i { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: var(--go); } .trail i.no { background: #b8433a; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 9px; }
 .tag { font: 600 14px/1 var(--display); padding: 8px 10px; border-radius: 8px; background: var(--bg3); color: var(--ink); }
@@ -350,11 +356,16 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
 
 @media (max-height: 760px) and (max-width: 899px) {
   .top { min-height: 44px; padding-block: var(--safe-t) 0; }
-  .stage.review .coach, .stage.game .coach { height: 104px; } .stage.review .coach .mascot, .stage.game .coach .mascot { width: 38px; height: 38px; }
-  .stage.review .bubble, .stage.game .bubble { padding: 7px 11px; gap: 2px; } .stage.review .bubble-text, .stage.game .bubble-text { font-size: 13.5px; line-height: 1.28; } .bubble-head { font-size: 15px; }
+  :is(.stage.review, .stage.game, .stage.analysis) .coach { height: 96px; } .stage-main > .coach { min-height: 84px; }
+  :is(.stage.review, .stage.game, .stage.analysis) .bubble { padding: 7px 11px; gap: 2px; } :is(.stage.review, .stage.game, .stage.analysis) .bubble-text { font-size: 14px; line-height: 1.28; } .bubble-head { font-size: 15px; }
   .stage.review .player, .stage.game .player { min-height: 29px; padding-block: 1px; } .player .clock { font-size: 16px; padding: 4px 8px; }
-  .stage.review, .stage.game { --rest: 322px; } .evalbar { height: 14px; } .evalbar b { line-height: 14px; font-size: 11px; }
+  .stage.review, .stage.game { --rest: 314px; } .stage.analysis { --rest: 326px; } .stage.analysis .pv:nth-child(3) { display: none; } .stage.analysis .coach { height: 84px; } .stage.analysis .nav .icon-btn { height: 42px; } .evalbar { height: 14px; } .evalbar b { line-height: 14px; font-size: 11px; }
   .stage-side { gap: 6px; padding-top: 6px; padding-bottom: calc(6px + var(--safe-b)); } .tool { height: 54px; }
+}
+/* Très petits écrans : l'échiquier d'abord. */
+@media (max-height: 600px) and (max-width: 899px) {
+  :is(.stage.review, .stage.game, .stage.analysis) .coach { height: 80px; } :is(.stage.review, .stage.game) .moves, .stage.analysis .tree, .stage.analysis .pv:nth-child(2) { display: none; }
+  .stage.review, .stage.game { --rest: 258px; } .stage.analysis { --rest: 240px; } .stage.explorer { --rest: 278px; } .stage.vision { --rest: 302px; }
 }
 @media (min-width: 900px) {
   .shell { flex-direction: row-reverse; }
@@ -363,7 +374,8 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
   .tabs a[aria-current] { background: var(--tint); }
   .tabs .brand { display: flex; }
   .stage { flex-direction: row; justify-content: center; gap: 20px; padding: 6px 20px 20px; }
-  .stage-main { margin: 0; --size: min(660px, calc(100dvh - 190px), calc(100vw - 600px)); flex: none; width: var(--size); }
+  .stage-main { margin: 0; --size: min(660px, calc(100dvh - var(--rest-d, 190px)), calc(100vw - 600px)); flex: none; width: var(--size); }
+  .stage.review, .stage.game { --rest-d: 300px; } .stage.analysis { --rest-d: 220px; } .stage.vision { --rest-d: 200px; }
   .stage-side { margin: 0; flex: 0 1 360px; padding: 0; }
   .moves { flex-direction: column; overflow: hidden auto; flex: 1; padding: 6px; min-height: 120px; scrollbar-width: thin; }
   .moves li { display: grid; grid-template-columns: 38px 1fr 1fr; }
