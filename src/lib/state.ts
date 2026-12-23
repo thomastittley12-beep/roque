@@ -66,8 +66,8 @@ async function readProfile(): Promise<ProfileRow> {
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
 
-/** Envoie et reçoit. Sans compte, ne fait rien. */
-export function syncNow(): Promise<void> {
+/** Reçoit puis envoie ; `sendOnly` va au plus court quand l'app passe en arrière-plan. Sans compte, ne fait rien. */
+export function syncNow(sendOnly = false): Promise<void> {
   running ??= (async () => {
     const { session } = useApp.getState();
     if (!session) return;
@@ -75,7 +75,7 @@ export function syncNow(): Promise<void> {
     useApp.setState({ sync: { ...useApp.getState().sync, status: 'envoi', error: undefined } });
     try {
       const [sb, remote] = await Promise.all([supabase(), import('./db/remote')]);
-      await remote.pull(sb, session.userId);
+      if (!sendOnly) await remote.pull(sb, session.userId);
       await remote.push(sb);
       useApp.setState({ sync: { status: 'ok', at: Date.now() } });
     } catch (e) {
@@ -98,7 +98,7 @@ export async function boot(): Promise<void> {
     syncSoon();
   });
   addEventListener('online', () => syncSoon(200));
-  document.addEventListener('visibilitychange', () => syncSoon(document.hidden ? 0 : 500));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); void syncNow(true); } else syncSoon(500); });
   void navigator.storage?.persist?.().catch(() => undefined);
   try {
     const session = await currentSession();

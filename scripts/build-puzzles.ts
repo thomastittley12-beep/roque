@@ -2,8 +2,7 @@
  * Prépare les problèmes à partir de la base publique de Lichess (CC0).
  * Usage : tsx scripts/build-puzzles.ts <lichess_db_puzzle.csv[.zst]> [--essai]
  */
-import { createReadStream, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { fstatSync, mkdirSync, openSync, readSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import * as zlib from 'node:zlib';
 import type { Packed, PuzzleIndex } from '../src/lib/puzzles/load';
 import { THEMES } from '../src/lib/puzzles/themes';
@@ -41,12 +40,35 @@ const rush = Array.from({ length: BANDS }, () => new Pool(RUSH * 5));
 const daily = new Pool(DAILY);
 const themes = new Map<string, Pool[]>();
 
-const raw = createReadStream(file, { highWaterMark: 1 << 20 });
-const input = file.endsWith('.zst') ? raw.pipe((zlib as unknown as { createZstdDecompress(): NodeJS.ReadWriteStream }).createZstdDecompress()) : raw;
+/**
+ * Lit le fichier ligne par ligne. Lichess le compresse par blocs indépendants : devant chacun,
+ * un petit cadre annonce sa taille. Node s'arrête au premier bloc, donc on les ouvre un à un.
+ */
+function* lines(path: string): Generator<string> {
+  const unzip = (zlib as unknown as { zstdDecompressSync(b: Buffer): Buffer }).zstdDecompressSync;
+  const zst = path.endsWith('.zst');
+  const fd = openSync(path, 'r');
+  const { size } = fstatSync(fd);
+  const read = (at: number, n: number) => { const b = Buffer.alloc(Math.min(n, size - at)); readSync(fd, b, 0, b.length, at); return b; };
+  let rest = '';
+  for (let at = 0; at < size;) {
+    let n = zst ? size - at : 1 << 24;
+    if (zst) {
+      const head = read(at, 12);
+      if (((head.readUInt32LE(0) & 0xfffffff0) >>> 0) === 0x184d2a50) { at += 8 + head.readUInt32LE(4); n = head.readUInt32LE(8); }
+    }
+    const block = read(at, n);
+    at += block.length;
+    const parts = (rest + (zst ? unzip(block) : block).toString('latin1')).split('\n');
+    rest = parts.pop()!;
+    yield* parts;
+  }
+  if (rest) yield rest;
+}
 let read = 0;
 let kept = 0;
 const t0 = Date.now();
-for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+for (const line of lines(file)) {
   if (!read++ && line.startsWith('PuzzleId')) continue;
   const c = line.split(',');
   const [id, fen, moves, rating, rd, pop, plays, tags] = c;

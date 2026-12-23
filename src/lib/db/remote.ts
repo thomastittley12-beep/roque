@@ -31,40 +31,39 @@ export function fromRemote(t: Table, r: Json): Tables[Table] {
   return out as unknown as Tables[Table];
 }
 
-export async function push(sb: SupabaseClient): Promise<number> {
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** Les tables sont indépendantes : on les traite de front pour finir avant que l'app ne se ferme. */
+export const push = async (sb: SupabaseClient): Promise<number> => sum(await Promise.all(TABLES.map(async (t) => {
   let n = 0;
-  for (const t of TABLES) {
-    const rows = await dirtyRows(t);
-    const { name, batch } = REMOTE[t];
-    for (let i = 0; i < rows.length; i += batch) {
-      const part = rows.slice(i, i + batch);
-      const { error } = await sb.from(name).upsert(part.map((r) => toRemote(t, r)), { onConflict: 'user_id,id' });
-      if (error) throw new Error(`${name} : ${error.message}`);
-      await markClean(t, part);
-      n += part.length;
-    }
+  const rows = await dirtyRows(t);
+  const { name, batch } = REMOTE[t];
+  for (let i = 0; i < rows.length; i += batch) {
+    const part = rows.slice(i, i + batch);
+    const { error } = await sb.from(name).upsert(part.map((r) => toRemote(t, r)), { onConflict: 'user_id,id' });
+    if (error) throw new Error(`${name} : ${error.message}`);
+    await markClean(t, part);
+    n += part.length;
   }
   return n;
-}
+})));
 
 const PAGE = 200;
-export async function pull(sb: SupabaseClient, userId: string): Promise<number> {
+export const pull = async (sb: SupabaseClient, userId: string): Promise<number> => sum(await Promise.all(TABLES.map(async (t) => {
   let n = 0;
-  for (const t of TABLES) {
-    const key = `curseur:${userId}:${t}`;
-    const saved = await kvGet<string>(key);
-    // Petit recouvrement : deux envois simultanés peuvent arriver dans le désordre.
-    let from = saved ? new Date(Date.parse(saved) - 10_000).toISOString() : '1970-01-01T00:00:00Z';
-    for (;;) {
-      const { data, error } = await sb.from(REMOTE[t].name).select('*').gt('synced_at', from).order('synced_at').limit(PAGE);
-      if (error) throw new Error(`${REMOTE[t].name} : ${error.message}`);
-      n += await applyRemote(t, data.map((r) => fromRemote(t, r)));
-      if (data.length) {
-        from = data[data.length - 1].synced_at;
-        await kvSet(key, from);
-      }
-      if (data.length < PAGE) break;
+  const key = `curseur:${userId}:${t}`;
+  const saved = await kvGet<string>(key);
+  // Petit recouvrement : deux envois simultanés peuvent arriver dans le désordre.
+  let from = saved ? new Date(Date.parse(saved) - 10_000).toISOString() : '1970-01-01T00:00:00Z';
+  for (;;) {
+    const { data, error } = await sb.from(REMOTE[t].name).select('*').gt('synced_at', from).order('synced_at').limit(PAGE);
+    if (error) throw new Error(`${REMOTE[t].name} : ${error.message}`);
+    n += await applyRemote(t, data.map((r) => fromRemote(t, r)));
+    if (data.length) {
+      from = data[data.length - 1].synced_at;
+      await kvSet(key, from);
     }
+    if (data.length < PAGE) break;
   }
   return n;
-}
+})));
