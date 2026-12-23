@@ -20,7 +20,8 @@ const memo = new Map<string, Promise<unknown>>();
 function load<T>(path: string): Promise<T> {
   let p = memo.get(path) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(base + path).then((r) => { if (!r.ok) throw new Error('Problèmes introuvables. Vérifie ta connexion.'); return r.json() as Promise<T>; });
+    p = fetch(base + path).then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(new Error())))
+      .catch(() => { throw new Error('Vérifie ta connexion. Hors ligne, seuls les problèmes déjà ouverts sont disponibles.'); });
     p.catch(() => memo.delete(path));
     memo.set(path, p);
     if (memo.size > 14) memo.delete([...memo.keys()][1]);

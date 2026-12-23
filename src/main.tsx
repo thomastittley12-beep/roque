@@ -8,5 +8,13 @@ import './styles/app.css';
 import { App } from './App';
 import { boot } from './lib/state';
 
+// Après une mise à jour, une page restée ouverte peut demander un fichier qui n'existe plus : on recharge une fois.
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('recharge') ?? 0);
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem('recharge', String(Date.now()));
+  location.reload();
+});
+
 void boot();
 createRoot(document.getElementById('app')!).render(<StrictMode><App /></StrictMode>);
