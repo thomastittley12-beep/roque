@@ -29,6 +29,8 @@ export interface BoardProps {
   onSquare?: (square: string) => void;
   coords?: boolean;
   label?: string;
+  /** Permet de préparer un coup pendant le tour de l'adversaire. */
+  premove?: boolean;
 }
 
 const brush = (key: string, color: string, lineWidth = 11) => ({ key, color, opacity: 1, lineWidth });
@@ -86,7 +88,7 @@ export function Board(p: BoardProps) {
     const a = Chessground(el.current!, {
       ...base(),
       animation: { enabled: true, duration: 190 },
-      premovable: { enabled: false },
+      premovable: { enabled: !!p.premove },
       draggable: { showGhost: true, distance: 4 },
       highlight: { lastMove: true, check: true },
       disableContextMenu: true,
@@ -105,7 +107,13 @@ export function Board(p: BoardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { setPromo(undefined); api.current?.set(base()); }, [p.fen, side, p.last, p.play, p.rev, coords]);
+  useEffect(() => {
+    setPromo(undefined);
+    api.current?.set({ ...base(), premovable: { enabled: !!p.premove } });
+    // Coup préparé : il part dès que c'est mon tour, s'il est encore permis.
+    if (p.premove && p.play && pos?.turn === p.play) setTimeout(() => api.current?.playPremove());
+    else if (!p.premove) api.current?.cancelPremove();
+  }, [p.fen, side, p.last, p.play, p.rev, coords, p.premove]);
 
   const shapesKey = JSON.stringify([p.arrows, p.mark, side]);
   useEffect(() => {

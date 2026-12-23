@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SUPABASE_URL = 'https://fvuvomfoxczwoxldybyn.supabase.co';
 /** Clés publiques, faites pour être dans le navigateur : la sécurité par ligne protège les données. */
-const PUBLISHABLE = 'sb_publishable_xEfq7w0x9AK3vmzAcVuoRQ_OA-ZavqS';
+export const PUBLISHABLE = 'sb_publishable_xEfq7w0x9AK3vmzAcVuoRQ_OA-ZavqS';
 const ANON_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ2dXZvbWZveGN6d294bGR5YnluIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NjQzMjQsImV4cCI6MjExMzU0MDMyNH0.v4lRi5avIjqZzqrYyiA5Jm4vaSBfTQ0wT9xsFuCLNG8';
 
 let client: Promise<SupabaseClient> | undefined;
@@ -22,6 +22,7 @@ const ERRORS: Record<string, string> = {
   'mot-de-passe': 'Choisis un mot de passe d’au moins 8 caractères.',
   pris: 'Ce pseudo est déjà pris.',
   complet: 'Toutes les places sont prises. Tu peux continuer sans compte : tout reste sur ton appareil.',
+  'trop-vite': 'Beaucoup de comptes viennent d’être créés. Réessaie dans une heure.',
 };
 
 async function call(body: Record<string, string>, token = ANON_JWT): Promise<void> {

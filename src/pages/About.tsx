@@ -21,7 +21,7 @@ export function About() {
     <Page title="À propos" parent="/reglages">
       <div className="empty"><Mascot size={84} /><h2>Roque</h2><p>Une app gratuite pour progresser aux échecs, à partir de tes propres parties.</p></div>
       <section className="card"><h3>Joue franc jeu</h3><p>Roque sert à apprendre avant et après tes parties. Demander de l’aide à un moteur pendant une partie en ligne est de la triche, et te fait bannir.</p></section>
-      <section className="card"><h3>Tes données</h3><p>Tout reste sur ton appareil. Si tu crées un compte, tes parties et tes progrès sont copiés dans une base protégée, visible par toi seul. Aucune publicité, aucun traceur.</p></section>
+      <section className="card"><h3>Tes données</h3><p>Tout reste sur ton appareil. Si tu crées un compte, tes parties et tes progrès sont copiés dans une base protégée, visible par toi seul. Tes amis voient ton pseudo, si tu es en ligne et les parties que vous jouez ensemble, rien d’autre. Aucune publicité, aucun traceur.</p></section>
       <h2>Logiciels libres utilisés</h2>
       <div className="list credits">
         {CREDITS.map(([n, w, l, u]) => <a key={n} className="row" href={u} target="_blank" rel="noreferrer"><span className="row-main"><b>{n}</b><small>{w}</small></span><small>{l}</small></a>)}

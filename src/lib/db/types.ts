@@ -13,7 +13,7 @@ export interface Row {
   deleted?: boolean;
 }
 
-export type Source = 'chesscom' | 'lichess' | 'pgn' | 'coach' | 'bot' | 'finale';
+export type Source = 'chesscom' | 'lichess' | 'pgn' | 'coach' | 'bot' | 'finale' | 'ami';
 export type TimeClass = 'bullet' | 'blitz' | 'rapid' | 'daily' | 'classical';
 
 export interface GameSummary {

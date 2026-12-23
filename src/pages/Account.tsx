@@ -1,63 +1,33 @@
 import { useState, type FormEvent } from 'react';
-import { CloudCheck, CloudOff, Download, KeyRound, LogOut, RefreshCw, Trash2 } from 'lucide-react';
-import { Button, Coach, Page, Segmented, Sheet } from '../components/ui';
-import { changePassword, deleteAccount, signIn, signOut, signUp } from '../lib/db/account';
-import { TABLES, all, dirtyRows, touchAll, wipe } from '../lib/db/local';
+import { CloudCheck, CloudOff, Download, KeyRound, LogOut, RefreshCw, Trash2, Users } from 'lucide-react';
+import { FriendFace } from '../components/BotFace';
+import { Sign } from '../components/Sign';
+import { Button, Coach, Page, Sheet } from '../components/ui';
+import { changePassword, deleteAccount, signOut } from '../lib/db/account';
+import { TABLES, all, dirtyRows, wipe } from '../lib/db/local';
 import { plural } from '../lib/format';
+import { useName } from '../lib/friends/store';
 import { go } from '../lib/router';
 import { syncNow, toast, useApp } from '../lib/state';
 
 export function Account() {
   const session = useApp((s) => s.session);
-  return <Page title="Compte" parent="/">{session ? <Connected /> : <Sign />}</Page>;
+  return (
+    <Page title="Compte" parent="/">
+      {session ? <Connected /> : (
+        <>
+          <Coach mood="content">Ton compte garde tes parties, tes erreurs et ton classement, sur tous tes appareils. C’est aussi lui qui te permet de jouer contre tes amis.</Coach>
+          <Sign onDone={() => go('/', true)} />
+        </>
+      )}
+    </Page>
+  );
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function Sign() {
-  const update = useApp((s) => s.update);
-  const onboarded = useApp((s) => s.profile.onboarded);
-  const [mode, setMode] = useState<'creer' | 'entrer'>('creer');
-  const [pseudo, setPseudo] = useState('');
-  const [password, setPassword] = useState('');
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!/^[a-zA-Z0-9_-]{3,20}$/.test(pseudo.trim())) { setError('Le pseudo doit avoir de 3 à 20 caractères : lettres sans accent, chiffres, tiret ou soulignement.'); return; }
-    if (password.length < 8) { setError('Choisis un mot de passe d’au moins 8 caractères.'); return; }
-    setBusy(true); setError(undefined);
-    try {
-      const s = await (mode === 'creer' ? signUp : signIn)(pseudo, password);
-      // Ce qui est déjà sur l'appareil part vers le compte.
-      await touchAll();
-      useApp.setState({ session: s });
-      if (mode === 'creer') await update({ pseudo: pseudo.trim(), onboarded: true });
-      await syncNow();
-      if (!onboarded) await update({ onboarded: true });
-      toast(mode === 'creer' ? 'Compte créé' : 'Te revoilà !', 'ok');
-      go('/', true);
-    } catch (x) { setError(message(x)); setBusy(false); }
-  };
-  return (
-    <>
-      <Coach mood="content">Un compte garde tes parties, tes erreurs et ton classement, et les retrouve sur tous tes appareils. L’app marche très bien sans.</Coach>
-      <Segmented label="Action" value={mode} onChange={(m) => { setMode(m); setError(undefined); }} options={[{ value: 'creer', label: 'Créer un compte' }, { value: 'entrer', label: 'Me connecter' }]} />
-      <form className="form" onSubmit={submit}>
-        <label>Pseudo<input value={pseudo} onChange={(e) => setPseudo(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={20} /></label>
-        <label>Mot de passe<input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'creer' ? 'new-password' : 'current-password'} maxLength={72} /></label>
-        <button type="button" className="link" onClick={() => setShow(!show)}>{show ? 'Cacher' : 'Afficher'} le mot de passe</button>
-        {error && <p className="err" role="alert">{error}</p>}
-        <Button kind="go" big wide type="submit" disabled={busy}>{busy ? 'Un instant…' : mode === 'creer' ? 'Créer mon compte' : 'Me connecter'}</Button>
-        {mode === 'creer' && <p><small>Je ne te demande pas ton courriel, donc un mot de passe oublié ne se récupère pas. Laisse ton téléphone l’enregistrer.</small></p>}
-      </form>
-    </>
-  );
-}
-
 function Connected() {
-  const session = useApp((s) => s.session)!;
+  const name = useName();
   const sync = useApp((s) => s.sync);
   const [sheet, setSheet] = useState<'mdp' | 'supprimer'>();
   const [busy, setBusy] = useState(false);
@@ -75,12 +45,13 @@ function Connected() {
   return (
     <>
       <section className="card who">
-        {sync.status === 'erreur' || sync.status === 'attente' ? <CloudOff size={30} color="var(--bad)" /> : <CloudCheck size={30} color="var(--ok)" />}
-        <span className="row-main"><b>{session.pseudo}</b><small>{status}</small></span>
+        <FriendFace name={name} size={52} />
+        <span className="row-main"><b>{name}</b><small className="with-icon">{sync.status === 'erreur' || sync.status === 'attente' ? <CloudOff size={16} color="var(--bad)" /> : <CloudCheck size={16} color="var(--ok)" />}{status}</small></span>
         <Button icon={<RefreshCw size={18} className={sync.status === 'envoi' ? 'spin' : ''} />} disabled={sync.status === 'envoi'} onClick={() => void syncNow()}>Actualiser</Button>
       </section>
       {sync.error && <p className="err">{sync.error}</p>}
       <div className="list acts">
+        <button type="button" className="row" onClick={() => go('/amis')}><span className="row-icon"><Users size={22} /></span><span className="row-main"><b>Mes amis</b><small>Ils te trouvent par ton pseudo</small></span></button>
         <button type="button" className="row" onClick={() => void exportAll()}><span className="row-icon"><Download size={22} /></span><span className="row-main"><b>Exporter mes données</b><small>Un fichier JSON avec tout ce que l’app sait</small></span></button>
         <button type="button" className="row" onClick={() => setSheet('mdp')}><span className="row-icon"><KeyRound size={22} /></span><span className="row-main"><b>Changer de mot de passe</b></span></button>
         <button type="button" className="row" disabled={busy} onClick={() => void leave()}><span className="row-icon"><LogOut size={22} /></span><span className="row-main"><b>{busy ? 'Un instant…' : 'Me déconnecter'}</b><small>Efface aussi les données de cet appareil</small></span></button>

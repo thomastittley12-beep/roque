@@ -84,7 +84,8 @@ export function Toggle({ label, sub, on, onChange }: { label: string; sub?: stri
 
 export function Sheet({ title, children, onClose }: { title?: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  // Le focus va à la feuille elle-même : aucun bouton ne s'allume sans raison.
+  useEffect(() => { ref.current?.setAttribute('autofocus', ''); ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="sheet" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={title}>
       <div className="sheet-in">

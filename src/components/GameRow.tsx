@@ -14,7 +14,7 @@ export function GameLine({ game: g }: { game: G }) {
   const foe = g.me ? other(g.me) : undefined;
   const name = foe ? (foe === 'white' ? g.white : g.black) : `${g.white} – ${g.black}`;
   const elo = foe && (foe === 'white' ? g.whiteElo : g.blackElo);
-  const kind = g.source === 'coach' ? 'Avec le coach' : g.source === 'bot' ? 'Contre un adversaire' : g.timeClass ? TIME[g.timeClass] : 'PGN';
+  const kind = g.source === 'coach' ? 'Avec le coach' : g.source === 'bot' ? 'Contre un adversaire' : g.source === 'ami' ? 'Contre un ami' : g.timeClass ? TIME[g.timeClass] : 'PGN';
   const acc = g.summary && g.me ? g.summary.accuracy[g.me] : undefined;
   return (
     <button type="button" className="row game" onClick={() => go(`/partie/${g.id}`)}>

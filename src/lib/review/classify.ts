@@ -89,7 +89,7 @@ export function classify(i: ClassifyInput): Classified {
   const isBest = best.pv[0] === i.uci;
   const loss = isBest ? 0 : Math.max(0, e0 - e1);
 
-  if (i.inBook && loss < 0.1) return { cls: 'theorie', loss };
+  if (i.inBook && loss < 0.1 && !isMate(i.after.lines[0].score)) return { cls: 'theorie', loss };
   if (i.legalCount === 1) return { cls: 'force', loss: 0 };
 
   const obvious = i.prevTo === i.uci.slice(2, 4);

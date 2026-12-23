@@ -16,7 +16,7 @@ export interface ReviewedMove {
 }
 
 /** À augmenter quand les étiquettes ou la précision changent : les anciennes analyses se mettent à jour seules. */
-export const REVIEW_VERSION = 2;
+export const REVIEW_VERSION = 3;
 
 export interface Review {
   v: number;
@@ -99,7 +99,8 @@ export function buildReview({ startFen, plies, evals, opening: ref, ratings }: B
       m.tags = explainMove(contextFor(startFen, plies, evals.map(slim), i, r.cls, true)).tags;
     }
     moves.push(m);
-    const kept = book || evals[i].lines[0].pv[0] === ply.uci;
+    // Une gaffe reste une gaffe, même dans une ligne qui porte un nom.
+    const kept = r.cls === 'theorie' || evals[i].lines[0].pv[0] === ply.uci;
     lost[color].push(kept ? 0 : expected(evals[i].lines[0].score, color) - expected(evals[i + 1].lines[0].score, color));
     prevLoss = r.loss;
     prevTo = ply.uci.slice(2, 4);

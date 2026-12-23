@@ -7,7 +7,7 @@ type Pair = { white?: number; black?: number };
 type Where = Pick<GameRow, 'source' | 'url'>;
 
 /** Les parties de Lichess, du coach et des bots suivent l'échelle de Lichess ; les autres, celle de Chess.com. */
-const onLichess = (g: Where): boolean => (g.source === 'pgn' ? /lichess\.org/.test(g.url ?? '') : g.source !== 'chesscom');
+const onLichess = (g: Where): boolean => (g.source === 'pgn' ? /lichess\.org/.test(g.url ?? '') : g.source !== 'chesscom' && g.source !== 'ami');
 export const onChesscom = (g: Where, elo: number): number => (onLichess(g) ? toChesscom(elo) : elo);
 
 /** Classements connus des deux joueurs, sur l'échelle de Chess.com. */

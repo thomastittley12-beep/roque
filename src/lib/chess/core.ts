@@ -143,7 +143,13 @@ export function parseGame(pgn: string): ParsedGame {
   return { headers, startFen, plies };
 }
 
-export function buildPgn(headers: Record<string, string>, plies: { san: string }[], startFen = INITIAL_FEN): string {
+/** Temps restant après un coup, au format des fichiers PGN. */
+function clk(s: number): string {
+  const d = Math.round(s * 10);
+  return `{[%clk ${Math.floor(d / 36_000)}:${String(Math.floor(d / 600) % 60).padStart(2, '0')}:${((d % 600) / 10).toFixed(1).padStart(4, '0')}]} `;
+}
+
+export function buildPgn(headers: Record<string, string>, plies: { san: string; clock?: number }[], startFen = INITIAL_FEN): string {
   const tags = { ...headers };
   if (startFen !== INITIAL_FEN) {
     tags.SetUp = '1';
@@ -158,8 +164,8 @@ export function buildPgn(headers: Record<string, string>, plies: { san: string }
   let body = '';
   plies.forEach((p, i) => {
     if (white) body += `${n}. `;
-    else if (i === 0) body += `${n}... `;
-    body += p.san + ' ';
+    else if (i === 0 || plies[i - 1].clock !== undefined) body += `${n}... `;
+    body += `${p.san} ${p.clock === undefined ? '' : clk(p.clock)}`;
     if (!white) n++;
     white = !white;
   });

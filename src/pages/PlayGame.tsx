@@ -19,6 +19,7 @@ import { clearGame, saveGame, loadGame, type LiveGame } from '../lib/coach/live'
 import { put } from '../lib/db/local';
 import { loadMaia } from '../lib/engine/maia';
 import { stockfish } from '../lib/engine/stockfish';
+import { clockText } from '../lib/format';
 import { useInterval, useMaia, useWakeLock } from '../lib/hooks';
 import { loadBook, type Book } from '../lib/openings';
 import { terminalEval } from '../lib/review/analyze';
@@ -40,7 +41,6 @@ export function PlayGame({ mode }: { mode: string; arg?: string }) {
 interface Bubble { badge?: React.ReactNode; text: string; mood: Mood; voice?: string }
 interface Over { result: '1-0' | '0-1' | '1/2-1/2'; why: string; savedId?: string }
 const WHY: Record<string, string> = { mat: 'échec et mat', pat: 'pat', materiel: 'matériel insuffisant', repetition: 'triple répétition', '50coups': 'règle des 50 coups' };
-const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return ms < 10_000 ? `0:${(Math.max(0, ms) / 1000).toFixed(1).padStart(4, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 function Table({ init }: { init: LiveGame }) {
   const profile = useApp((s) => s.profile);
@@ -327,7 +327,7 @@ function Table({ init }: { init: LiveGame }) {
     const k = live.current.clock;
     if (!k) return undefined;
     const run = !over && toMove === c && plies.length >= 2;
-    return fmt(k[c] - (run ? Date.now() - live.current.turnAt : 0));
+    return clockText(k[c] - (run ? Date.now() - live.current.turnAt : 0));
   };
   const classes = useMemo(() => plies.map((_, i) => marks[i]), [plies, marks]);
   const loadingMaia = maia.status === 'chargement' && thinking;

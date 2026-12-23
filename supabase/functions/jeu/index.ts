@@ -6,6 +6,8 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  // Le navigateur ne redemande pas la permission à chaque coup.
+  'Access-Control-Max-Age': '7200',
 };
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -86,7 +88,8 @@ async function revanche(moi: string, id: string, t: number): Promise<Partie> {
     if (!p || !campDe(p, moi)) throw new Refus('introuvable');
     if (p.statut !== 'finie') throw new RefusPartie('en-cours', p);
     const deja = p.revanche ? await chercher(p.revanche) : null;
-    if (deja && deja.statut !== 'annulee') return deja.par === moi ? deja : modifier(deja.id, moi, (x) => (x.statut === 'defi' ? accepter(x, moi, t) : {}));
+    // Une revanche déjà jouée ou annulée laisse la place à une nouvelle.
+    if (deja && (deja.statut === 'defi' || deja.statut === 'en-cours')) return deja.par === moi ? deja : modifier(deja.id, moi, (x) => (x.statut === 'defi' ? accepter(x, moi, t) : {}));
     const q = await creer(moi, p.blanc === moi ? p.noir : p.blanc, p.noir, { hasard: false, base_ms: p.base_ms, inc_ms: p.inc_ms });
     const lie = sur(await admin.from('parties').update({ revanche: q.id, v: p.v + 1, maj_a: new Date().toISOString() }).eq('id', id).eq('v', p.v).select('id').maybeSingle());
     if (lie) return q;

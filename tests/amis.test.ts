@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Refus, abandonner, accepter, annuler, jouer, listeCoups, nulle, restant, sansNulle, temps, trait, type Partie } from '../supabase/functions/jeu/regles';
-import { epdOf, epdOfFen, gameEnd, legalMove, playUci, posFromFen, uciOf, INITIAL_FEN } from '../src/lib/chess/core';
+import { epdOf, epdOfFen, gameEnd, legalMove, parseGame, playUci, pliesFromSans, posFromFen, uciOf, INITIAL_FEN } from '../src/lib/chess/core';
+import { clockText } from '../src/lib/format';
+import { mineToMove, outcomeOf, score, toGame } from '../src/lib/friends/game';
+import type { Book } from '../src/lib/openings';
+import { buildReview } from '../src/lib/review/analyze';
 
 const B = 'aaaa';
 const N = 'bbbb';
@@ -128,5 +132,42 @@ describe('arbitre : les gestes', () => {
     p = { ...p, ...nulle(p, N, T0) };
     expect(jouer(p, B, 2, 'g1f3', T0).nulle_par).toBeNull();
     expect(code(() => nulle(derouler('e2e4'), B, T0))).toBe('nulle');
+  });
+});
+
+describe('partie entre amis dans l’app', () => {
+  const finie = (o: Partial<Partie> = {}) => derouler('f2f3 e7e5 g2g4 d8h4', { base_ms: 900_000, inc_ms: 10_000, blanc_ms: 900_000, noir_ms: 900_000, cree_a: '2026-12-23T22:00:00Z', ...o });
+  it('se range avec les autres parties, pendules comprises', () => {
+    const p = finie();
+    const g = toGame(p, N);
+    expect(g).toMatchObject({ id: 'ami-p', source: 'ami', white: 'Ana', black: 'Bob', result: '0-1', me: 'black', timeClass: 'rapid', timeControl: '900+10', end: 'échec et mat' });
+    const back = parseGame(g.pgn);
+    expect(back.plies.map((x) => x.uci)).toEqual(listeCoups(p));
+    expect(back.plies.map((x) => x.clock)).toEqual(p.pendules.map((ms) => Math.round(ms / 100) / 10));
+    expect(back.headers).toMatchObject({ White: 'Ana', Black: 'Bob', Result: '0-1', TimeControl: '900+10' });
+  });
+  it('sans limite de temps, n’invente ni pendule ni cadence', () => {
+    const g = toGame(finie({ base_ms: null, blanc_ms: null, noir_ms: null, inc_ms: 0 }), B);
+    expect(g.pgn).not.toContain('%clk');
+    expect([g.timeClass, g.timeControl, g.me]).toEqual([undefined, undefined, 'white']);
+  });
+  it('sait à qui de jouer et qui a gagné', () => {
+    const p = derouler('e2e4');
+    expect([mineToMove(p, B), mineToMove(p, N)]).toEqual([false, true]);
+    expect([outcomeOf(finie(), B), outcomeOf(finie(), N)]).toEqual(['perdu', 'gagne']);
+    expect(mineToMove(finie(), B)).toBe(false);
+  });
+  it('affiche les pendules et le score', () => {
+    expect([clockText(600_000), clockText(599_001), clockText(9_940), clockText(-50), clockText(5_400_000)]).toEqual(['10:00', '10:00', '0:09.9', '0:00.0', '1:30:00']);
+    expect([score(0, 0), score(2, 0), score(0, 1), score(1, 3), score(0, 2)]).toEqual(['0', '2', '½', '2½', '1']);
+  });
+  it('compte une gaffe comme une gaffe, même dans une ouverture connue', () => {
+    const plies = pliesFromSans(['f3', 'e5', 'g4', 'Qh4#']);
+    const book = { has: () => true, name: () => undefined } as unknown as Book;
+    const evals = [30, -60, -30, -99999, -100000].map((s, i) => ({ lines: [{ score: s, pv: ['e2e4', 'e7e5', 'e2e4', 'd8h4', ''].slice(i, i + 1) }], depth: 20 }));
+    const r = buildReview({ startFen: INITIAL_FEN, plies, evals, opening: book });
+    expect(r.moves.map((m) => m.cls)).toEqual(['theorie', 'theorie', 'gaffe', 'meilleur']);
+    expect(r.accuracy.white).toBeLessThan(20);
+    expect(r.accuracy.black).toBe(100);
   });
 });

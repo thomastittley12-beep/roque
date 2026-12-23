@@ -125,9 +125,10 @@ export function Nav({ children, ...p }: Steps & { children?: ReactNode }) {
   );
 }
 
-export function PlayerBar({ name, elo, clock, active, color, captured, children }: { name: string; elo?: number; clock?: string; active?: boolean; color: Color; captured?: ReactNode; children?: ReactNode }) {
+export function PlayerBar({ name, elo, clock, active, color, captured, face, children }: { name: string; elo?: number; clock?: string; active?: boolean; color: Color; captured?: ReactNode; face?: ReactNode; children?: ReactNode }) {
   return (
     <div className={`player ${active ? 'active' : ''}`}>
+      {face}
       <i className={`stone ${color}`} aria-label={color === 'white' ? 'Blancs' : 'Noirs'} />
       <b>{name}</b>{elo ? <small>({elo})</small> : null}
       <span className="taken">{captured}</span>{children}

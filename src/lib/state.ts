@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { setNotation } from './chess/french';
 import { SETTINGS, newProfile } from './db/defaults';
-import { currentSession, supabase, type Session } from './db/account';
-import { get, onChange, put } from './db/local';
+import { currentSession, hasSession, supabase, type Session } from './db/account';
+import { age, get, onChange, put, touchAll } from './db/local';
 import type { ProfileRow, Settings } from './db/types';
 
 export type SyncStatus = 'local' | 'envoi' | 'ok' | 'attente' | 'erreur';
@@ -12,6 +12,8 @@ interface App {
   ready: boolean;
   profile: ProfileRow;
   session?: Session;
+  /** On sait si un compte est ouvert sur cet appareil. */
+  checked: boolean;
   sync: { status: SyncStatus; at?: number; error?: string };
   toasts: Toast[];
   update(patch: Partial<ProfileRow>): Promise<void>;
@@ -23,6 +25,7 @@ interface App {
 let toastId = 0;
 export const useApp = create<App>((set, getState) => ({
   ready: false,
+  checked: false,
   profile: { ...newProfile(), updatedAt: 0 },
   sync: { status: 'local' },
   toasts: [],
@@ -97,12 +100,39 @@ export async function boot(): Promise<void> {
     if (t === 'profile') void readProfile().then((p) => { if (p.updatedAt > useApp.getState().profile.updatedAt) { useApp.setState({ profile: p }); applySettings(p.settings); } });
     syncSoon();
   });
-  addEventListener('online', () => syncSoon(200));
+  // Un message qui mène ailleurs n'a plus de sens une fois qu'on y est.
+  addEventListener('hashchange', () => useApp.setState({ toasts: useApp.getState().toasts.filter((t) => !t.action) }));
+  addEventListener('online', () => { if (useApp.getState().session) syncSoon(200); else void openSession(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); void syncNow(true); } else syncSoon(500); });
   void navigator.storage?.persist?.().catch(() => undefined);
   setTimeout(() => void import('./review/service').then((m) => m.refreshReviews()).catch(() => undefined), 1500);
-  try {
-    const session = await currentSession();
-    if (session) { useApp.setState({ session }); syncSoon(300); }
-  } catch { /* hors ligne : on réessaiera au prochain démarrage */ }
+  await openSession();
+}
+
+/** Branche un compte sur cet appareil : ce qui s'y trouve déjà part vers le compte. */
+export async function joinAccount(session: Session, isNew: boolean, pseudo: string): Promise<void> {
+  const before = useApp.getState().profile;
+  await touchAll();
+  if (isNew) await useApp.getState().update({ pseudo });
+  else {
+    // Un compte existant garde son classement et ses réglages, même si l'appareil a un profil plus récent.
+    useApp.setState({ profile: { ...before, updatedAt: 1 } });
+    await age('profile', 'me');
+  }
+  useApp.setState({ session, checked: true });
+  await syncNow();
+  if (isNew) return;
+  const p = useApp.getState().profile;
+  const patch = { chesscom: p.chesscom ?? before.chesscom, lichess: p.lichess ?? before.lichess, pseudo: p.pseudo ?? pseudo, onboarded: true };
+  if ((Object.keys(patch) as (keyof typeof patch)[]).some((k) => p[k] !== patch[k])) await useApp.getState().update(patch);
+}
+
+async function openSession(): Promise<void> {
+  if (hasSession()) {
+    try {
+      const session = await currentSession();
+      if (session) { useApp.setState({ session }); syncSoon(300); }
+    } catch { /* hors ligne : on réessaie au retour du réseau */ }
+  }
+  useApp.setState({ checked: true });
 }

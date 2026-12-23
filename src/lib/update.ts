@@ -1,7 +1,7 @@
 import { useQueue } from './review/queue';
 
 /** Écrans où recharger ne fait rien perdre. */
-const CALM = new Set(['', 'parties', 'jouer', 'puzzles', 'entrainer', 'ouvertures', 'finales', 'stats', 'reglages', 'apropos']);
+const CALM = new Set(['', 'parties', 'jouer', 'puzzles', 'entrainer', 'ouvertures', 'finales', 'stats', 'reglages', 'apropos', 'amis']);
 const calm = (): boolean =>
   CALM.has(location.hash.replace(/^#?\/?/, '').split('?')[0]) && !useQueue.getState().total
   && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea');

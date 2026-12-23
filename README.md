@@ -6,10 +6,12 @@ Entraîneur d'échecs gratuit, en français, pensé pour le téléphone.
 
 - **Bilan de partie** : importe tes parties de Chess.com, de Lichess ou d'un PGN. Stockfish relit chaque coup, l'app l'explique en français et te fait rejouer tes erreurs.
 - **Coach** : une partie contre un adversaire humain simulé (Maia-3), avec commentaires, indices en deux temps, alertes et reprises.
+- **Entre amis** : ajoute un ami par son pseudo, défie-le et joue en direct, avec pendules, coups préparés, nulle et revanche. La partie finie se relit comme les autres.
+- **Jouer la position** : à partir de n'importe quelle erreur, rejoue la suite contre Stockfish et compare ton coup au meilleur.
 - **Problèmes** : classés, contre la montre, survie, duel, à la carte, problème du jour, et tes propres erreurs en révision espacée.
 - **Apprendre** : tactique, ouvertures, finales contre Stockfish, vision, analyse libre et statistiques.
 
-Tout le calcul se fait sur ton appareil. L'app s'installe et marche hors ligne. Elle sert à apprendre avant et après tes parties, jamais pendant.
+Tout le calcul se fait sur ton appareil. L'app s'installe et marche hors ligne ; seules les parties entre amis ont besoin du réseau et d'un compte. Elle sert à apprendre avant et après tes parties, jamais pendant.
 
 ## Lancer le projet
 
@@ -30,11 +32,12 @@ npm run deploy     # construit et publie sur GitHub Pages
 | `src/lib/engine` | Stockfish et Maia dans des workers |
 | `src/lib/puzzles` | chargement, classement Glicko-2, duel |
 | `src/lib/db` | stockage local (IndexedDB) et synchronisation Supabase |
+| `src/lib/friends` | amis, défis et parties en direct |
 | `src/pages`, `src/components` | écrans |
 | `src/data` | cours d'ouvertures, finales, leçons |
 | `public/engine`, `public/maia` | Stockfish 19 et Maia-3 |
 | `public/puzzles` | problèmes, produits par `scripts/build-puzzles.ts` |
-| `supabase` | schéma de la base et fonction de création de compte |
+| `supabase` | schéma de la base, création de compte, et `functions/jeu` : l'arbitre des parties entre amis (`regles.ts` sert aussi à l'app et aux tests) |
 
 ## Refaire les problèmes
 

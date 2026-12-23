@@ -38,6 +38,19 @@ export async function putMany<T extends Table>(t: T, rows: New<T>[]): Promise<vo
   emit(t);
 }
 
+/**
+ * Enregistre une ligne que chaque appareil fabrique à l'identique, sauf si elle existe déjà.
+ * Avec une date ancienne, la moindre modification faite ailleurs l'emporte sur elle.
+ */
+export async function seed<T extends Table>(t: T, row: New<T>, updatedAt: number): Promise<boolean> {
+  const tx = (await db()).transaction(t, 'readwrite');
+  const known = await tx.store.getKey(row.id);
+  if (known === undefined) await tx.store.put({ ...row, updatedAt, dirty: 1 });
+  await tx.done;
+  if (known === undefined) emit(t);
+  return known === undefined;
+}
+
 export async function get<T extends Table>(t: T, id: string): Promise<Tables[T] | undefined> {
   const r = await (await db()).get(t, id);
   return r && !r.deleted ? r : undefined;
@@ -49,6 +62,13 @@ export async function all<T extends Table>(t: T): Promise<Tables[T][]> {
 
 export async function ids(t: Table): Promise<Set<string>> {
   return new Set((await (await db()).getAllKeys(t)) as string[]);
+}
+
+/** Vieillit une ligne : celle du compte, s'il en a une, l'emportera. */
+export async function age(t: Table, id: string): Promise<void> {
+  const d = await db();
+  const r = await d.get(t, id);
+  if (r) await d.put(t, { ...r, updatedAt: 1, dirty: 1 });
 }
 
 /** Effacement doux, pour que les autres appareils l'apprennent. */

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { GraduationCap, Play, Swords } from 'lucide-react';
-import { BotFace } from '../components/BotFace';
+import { BotFace, FriendFace } from '../components/BotFace';
 import { Mascot } from '../components/Mascot';
 import { Button, Card, Page, Segmented, Sheet, Toggle } from '../components/ui';
 import type { Color } from '../lib/chess/core';
 import { BOTS, chesscomEq, type Bot } from '../lib/coach/bots';
 import { loadGame, newGame, saveGame, type LiveGame } from '../lib/coach/live';
 import { maiaState } from '../lib/engine/maia';
+import { friendOf, useFriends, waiting } from '../lib/friends/store';
 import { go } from '../lib/router';
 import { useApp } from '../lib/state';
 
@@ -25,6 +26,7 @@ export function PlayHub() {
           <Play size={22} />
         </Card>
       )}
+      <FriendCard />
       <Card onClick={() => setSetup('coach')} className="hero">
         <Mascot mood="content" size={92} />
         <span className="row-main"><b>Jouer avec le coach</b><small>Il commente tes coups, te prévient des menaces et te laisse reprendre.</small></span>
@@ -39,6 +41,20 @@ export function PlayHub() {
       </div>
       {setup && <Setup who={setup} current={current} onClose={() => setSetup(undefined)} />}
     </Page>
+  );
+}
+
+function FriendCard() {
+  const s = useFriends();
+  const n = waiting(s);
+  const pals = s.me ? s.links.filter((l) => l.statut === 'amis').map((l) => friendOf(l, s.me!).name) : [];
+  const [a, b] = pals.length > 1 ? pals : [pals[0] ?? 'ami', 'toi'];
+  return (
+    <Card onClick={() => go('/amis')} className="hero">
+      <span className="faces"><FriendFace name={a} size={62} /><FriendFace name={b} size={62} /></span>
+      <span className="row-main"><b>Jouer contre un ami</b><small>{n ? 'On t’attend !' : pals.length ? 'En direct, puis le bilan complet de la partie.' : 'Ajoute-le par son pseudo et défie-le en direct.'}</small></span>
+      {n > 0 && <span className="count">{n}</span>}
+    </Card>
   );
 }
 

@@ -165,7 +165,7 @@ cg-board square.faux { background: rgba(217, 58, 53, .6); }
 
 /* Écrans d'échiquier */
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.stage.review { --rest: 372px; } .stage.game { --rest: 372px; } .stage.explorer { --rest: 318px; } .stage.analysis { --rest: 368px; } .stage.vision { --rest: 306px; } .stage.rush { --rest: 132px; } .stage.spar { --rest: 384px; } .stage.redo { --rest: 284px; }
+.stage.review { --rest: 372px; } .stage.game { --rest: 372px; } .stage.explorer { --rest: 318px; } .stage.analysis { --rest: 368px; } .stage.vision { --rest: 306px; } .stage.rush { --rest: 132px; } .stage.spar { --rest: 384px; } .stage.redo { --rest: 284px; } .stage.ami { --rest: 280px; }
 .stage-main { display: flex; flex-direction: column; width: 100%; align-items: center; --size: min(100vw, calc(100dvh - var(--rest, 226px) - var(--safe-t) - var(--safe-b))); }
 .stage-main > * { width: 100%; max-width: var(--size); } .stage-main > .coach, .stage-main > .race, .stage-main > .op-name { max-width: 640px; }
 /* Même arrondi que chessground, pour que la barre d'évaluation tombe juste au bord. */
@@ -285,6 +285,28 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 30p
 input[type='range']::-moz-range-thumb { width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--go); box-shadow: inset 0 -4px 0 var(--go-edge); }
 .sheet .list { background: var(--bg); }
 
+/* Amis */
+.face { position: relative; flex: none; display: inline-block; line-height: 0; }
+.face > i { position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px; border-radius: 50%; background: var(--ink3); border: 2.5px solid var(--bg2); } .face > i.on { background: #58b368; }
+.player .face > i { width: 11px; height: 11px; border-width: 2px; border-color: var(--bg); }
+.faces { display: flex; flex: none; } .faces .face + .face { margin-left: -24px; }
+.ask-top { display: flex; align-items: center; gap: 14px; } .ask-top .row-main b { font-size: 18px; }
+.with-btn { display: flex; gap: 8px; } .with-btn input { flex: 1; min-width: 0; } .with-btn .btn { flex: none; }
+.with-icon { display: flex; align-items: center; gap: 5px; }
+.cadences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.cadences button { font: 600 16px/1.1 var(--display); padding: 13px 6px 15px; border-radius: 11px; background: var(--bg3); box-shadow: inset 0 -3px 0 var(--edge); }
+.cadences button.on { background: var(--go); color: #fff; box-shadow: inset 0 -3px 0 var(--go-edge); }
+.duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px; padding: 26px 0 6px; }
+.duel > div { position: relative; display: grid; justify-items: center; gap: 8px; min-width: 0; } .duel > div > b { font: 700 18px/1.2 var(--display); overflow-wrap: anywhere; text-align: center; }
+.duel .vs { align-self: center; font: 700 17px/1 var(--display); color: var(--ink3); padding-bottom: 26px; } .sheet .duel .vs { font-size: 30px; color: var(--ink); white-space: nowrap; }
+.duel .crown { position: absolute; top: -27px; color: #e8b931; fill: #e8b931; }
+.waiting .content { justify-content: safe center; } .waiting .coach { margin-top: 4px; }
+.status { text-align: center; font: 600 15px/1.25 var(--display); color: var(--ink2); min-height: 19px; } .status.mine { color: var(--ink); }
+.clock.low { color: var(--bad); } .clock.on.low { background: #b8433a; color: #fff; }
+.tab-icon { position: relative; display: grid; } .badge { position: absolute; top: -6px; left: 15px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #c4472f; color: #fff; font: 700 12px/18px var(--display); text-align: center; }
+cg-board square.current-premove { background: rgba(63, 127, 196, .55); }
+cg-board square.premove-dest { background: radial-gradient(rgba(63, 127, 196, .6) 21%, transparent 22%); } cg-board square.oc.premove-dest { background: radial-gradient(transparent 0 78%, rgba(63, 127, 196, .6) 79%); }
+
 /* Problèmes */
 .rated .btn { flex: none; } .row-main b.huge { font: 700 40px/1 var(--display); }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -354,6 +376,7 @@ h3 + .chips { margin-top: 8px; }
 
 /* Feuilles et messages */
 dialog.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 88dvh; background: var(--bg2); color: var(--ink); border-radius: 18px 18px 0 0; overflow: hidden; }
+dialog.sheet:focus-visible { outline: none; }
 dialog.sheet[open] { animation: up .2s ease-out; display: flex; }
 dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
 @keyframes up { from { transform: translateY(30px); opacity: 0; } }
@@ -370,6 +393,7 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
   :is(.stage.review, .stage.game, .stage.analysis) .bubble { padding: 7px 11px; gap: 2px; } :is(.stage.review, .stage.game, .stage.analysis) .bubble-text { font-size: 14px; line-height: 1.28; } .bubble-head { font-size: 15px; }
   .stage.review .player, .stage.game .player { min-height: 29px; padding-block: 1px; } .player .clock { font-size: 16px; padding: 4px 8px; }
   .stage.review, .stage.game { --rest: 314px; } .stage.spar { --rest: 326px; } .stage.spar .coach { height: 116px; } .try { min-height: 36px; } .stage.analysis { --rest: 338px; } .stage.analysis .nav .icon-btn { height: 42px; } .evalbar { height: 14px; } .evalbar b { line-height: 14px; font-size: 11px; }
+  .stage.ami { --rest: 264px; }
   .stage-side { gap: 6px; padding-top: 6px; padding-bottom: calc(6px + var(--safe-b)); } .tool { height: 54px; }
 }
 @media (max-height: 700px) { .welcome { gap: 10px; padding-block: calc(12px + var(--safe-t)) 10px; } .welcome > .mascot { width: 100px; } .welcome .form { margin-top: 0; } }
