@@ -7,16 +7,18 @@ import { plural } from '../lib/format';
 import { useRows } from '../lib/hooks';
 import { refreshGames, type Site } from '../lib/import/service';
 import { analyzeAll, stopAnalysis, useQueue } from '../lib/review/queue';
-import { go } from '../lib/router';
+import { go, useRoute } from '../lib/router';
 import { toast, useApp } from '../lib/state';
 
 type Filter = 'toutes' | 'afaire' | 'faites';
+type Source = 'site' | 'pgn';
 
 export function Games() {
   const games = useRows('games');
   const profile = useApp((s) => s.profile);
   const q = useQueue();
-  const [add, setAdd] = useState(false);
+  const { query } = useRoute();
+  const [add, setAdd] = useState<Source | undefined>(query.get('ajout') === 'pgn' ? 'pgn' : undefined);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('toutes');
   const [shown, setShown] = useState(40);
@@ -38,10 +40,10 @@ export function Games() {
   return (
     <Page title="Tes parties" actions={<>
       {sites.length > 0 && <IconButton label="Actualiser" disabled={busy} onClick={() => void refresh()}><RefreshCw size={21} className={busy ? 'spin' : ''} /></IconButton>}
-      <IconButton label="Ajouter des parties" onClick={() => setAdd(true)}><Plus size={24} /></IconButton>
+      <IconButton label="Ajouter des parties" onClick={() => setAdd('site')}><Plus size={24} /></IconButton>
     </>}>
       {!sorted.length ? (
-        <Empty mood="content" title="On commence par tes parties" action={<Button kind="go" big onClick={() => setAdd(true)}>Importer mes parties</Button>}>
+        <Empty mood="content" title="On commence par tes parties" action={<Button kind="go" big onClick={() => setAdd('site')}>Importer mes parties</Button>}>
           Donne-moi ton nom d’utilisateur Chess.com ou Lichess, et je t’explique chacun de tes coups.
         </Empty>
       ) : (
@@ -60,17 +62,17 @@ export function Games() {
           {list.length > shown && <Button wide onClick={() => setShown(shown + 60)}>Voir plus</Button>}
         </>
       )}
-      {add && <AddSheet onClose={() => setAdd(false)} />}
+      {add && <AddSheet start={add} onClose={() => { setAdd(undefined); if (query.has('ajout')) go('/parties', true); }} />}
     </Page>
   );
 }
 
-function AddSheet({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<'site' | 'pgn'>('site');
+function AddSheet({ start, onClose }: { start: Source; onClose: () => void }) {
+  const [tab, setTab] = useState(start);
   return (
     <Sheet title="Ajouter des parties" onClose={onClose}>
       <Segmented label="Source" value={tab} onChange={setTab} options={[{ value: 'site', label: 'Depuis un site' }, { value: 'pgn', label: 'Coller un PGN' }]} />
-      {tab === 'site' ? <SiteForm onDone={onClose} /> : <PgnForm onDone={(id) => { onClose(); if (id) go(`/partie/${id}`); }} />}
+      {tab === 'site' ? <SiteForm onDone={onClose} onPaste={() => setTab('pgn')} /> : <PgnForm onDone={(id) => { onClose(); if (id) go(`/partie/${id}`); }} />}
     </Sheet>
   );
 }

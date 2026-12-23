@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, ArrowUpDown, Lightbulb, Play, RotateCcw, Search, Star, Target, Undo2 } from 'lucide-react';
 import { Board, type Arrow } from '../components/Board';
 import { ClsIcon } from '../components/clsIcon';
@@ -42,7 +42,7 @@ function SideChoice({ game }: { game: GameRow }) {
   const pick = (me: Color) => void put('games', { ...game, me });
   return (
     <Page title={`${game.white} – ${game.black}`} parent="/parties">
-      <Coach mood="content">De quel côté je te parle ? Tu pourras aussi regarder la partie de quelqu’un d’autre comme si tu la jouais.</Coach>
+      <Coach mood="content">Dans cette partie, tu étais qui ? Si ce n’est pas la tienne, choisis le côté à suivre.</Coach>
       <div className="btns">
         <Button big onClick={() => pick('white')}><i className="stone white" /> {game.white}</Button>
         <Button big onClick={() => pick('black')}><i className="stone black" /> {game.black}</Button>
@@ -105,7 +105,7 @@ function Summary({ game, parsed, review, me }: Data) {
         <tbody>
           <tr className="acc"><th scope="row">Précision</th><td><b className={me}>{review.accuracy[me].toFixed(1).replace('.', ',')}</b></td><td /><td><b className={foe}>{review.accuracy[foe].toFixed(1).replace('.', ',')}</b></td></tr>
           {ORDER.map((k) => (count(me, k) + count(foe, k) > 0 || ['brillant', 'superbe', 'meilleur', 'erreur', 'gaffe'].includes(k)) && (
-            <tr key={k}><th scope="row">{CLASSES[k].label}</th><td style={{ color: CLASSES[k].color }}>{count(me, k)}</td><td><ClsIcon cls={k} size={24} /></td><td style={{ color: CLASSES[k].color }}>{count(foe, k)}</td></tr>
+            <tr key={k} style={{ '--c': CLASSES[k].color } as CSSProperties}><th scope="row">{CLASSES[k].label}</th><td className="n">{count(me, k)}</td><td><ClsIcon cls={k} size={24} /></td><td className="n">{count(foe, k)}</td></tr>
           ))}
           {sum && <tr className="lvl"><th scope="row">Niveau de jeu</th><td><b>{sum.rating[me]}</b></td><td /><td><b>{sum.rating[foe]}</b></td></tr>}
           {(['ouverture', 'milieu', 'finale'] as const).map((k, i) => (ph[me][i].moves > 0 || ph[foe][i].moves > 0) && (

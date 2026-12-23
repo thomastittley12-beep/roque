@@ -3,7 +3,15 @@ import { hashEpd } from '../chess/hash';
 import type { GameRow, TimeClass } from '../db/types';
 
 export type NewGame = Omit<GameRow, 'updatedAt' | 'dirty'>;
-export class ImportError extends Error {}
+export class ImportError extends Error {
+  /** Vrai quand c'est le site qui ne répond pas : coller une partie reste possible. */
+  down = false;
+}
+const siteDown = (url: string, why: string): ImportError => {
+  const e = new ImportError(`${url.includes('chess.com') ? 'Chess.com' : 'Lichess'} ${why}`);
+  e.down = true;
+  return e;
+};
 
 const fold = (s?: string) => (s ?? '').trim().toLowerCase();
 const result = (r?: string): GameRow['result'] => (r === '1-0' || r === '0-1' || r === '1/2-1/2' ? r : '*');
@@ -11,13 +19,13 @@ const result = (r?: string): GameRow['result'] => (r === '1-0' || r === '0-1' ||
 async function json(url: string, headers?: Record<string, string>): Promise<Response> {
   let r: Response;
   try {
-    r = await fetch(url, { headers });
+    r = await fetch(url, { headers, signal: AbortSignal.timeout?.(30_000) });
   } catch {
-    throw new ImportError('Pas de réponse du site. Vérifie ta connexion et réessaie.');
+    throw siteDown(url, 'ne répond pas. Vérifie ta connexion, puis réessaie.');
   }
   if (r.status === 404) throw new ImportError("Ce nom d'utilisateur n'existe pas.");
   if (r.status === 429) throw new ImportError('Trop de demandes à la suite. Réessaie dans une minute.');
-  if (!r.ok) throw new ImportError(`Le site a répondu avec une erreur (${r.status}).`);
+  if (!r.ok) throw siteDown(url, `a répondu avec une erreur (${r.status}). Réessaie dans un instant.`);
   return r;
 }
 
@@ -74,7 +82,14 @@ export async function fetchChesscom(user: string, o: { max?: number; since?: num
   const out: NewGame[] = [];
   for (const url of archives.reverse().slice(0, 24)) {
     if (!url.startsWith('https://api.chess.com/')) continue;
-    const { games } = (await (await json(url)).json()) as { games: ChesscomGame[] };
+    let games: ChesscomGame[];
+    try {
+      ({ games } = (await (await json(url)).json()) as { games: ChesscomGame[] });
+    } catch (e) {
+      // Un vieux mois illisible ne fait pas perdre les parties récentes.
+      if (out.length && !o.since) return out;
+      throw e;
+    }
     for (const g of games.reverse()) {
       const row = fromChesscom(g, user);
       if (!row) continue;

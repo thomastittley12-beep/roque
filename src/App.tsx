@@ -83,6 +83,7 @@ export function App() {
   const { parts, path } = useRoute();
   const ready = useApp((s) => s.ready);
   const pieces = useApp((s) => s.profile.settings.pieces);
+  const known = useApp((s) => s.profile.onboarded);
   useEffect(() => {
     if (pieces === 'roque') return;
     const id = `pieces-${pieces}`;
@@ -98,7 +99,7 @@ export function App() {
       <div className="view">
         <Guard at={path}><Suspense fallback={<div className="page" />}><Screen /></Suspense></Guard>
       </div>
-      {!immersive(parts) && (
+      {!immersive(parts) && (known || here) && (
         <nav className="tabs" aria-label="Navigation">
           <a href="#/" className="brand" aria-hidden="true" tabIndex={-1}><Mascot size={40} /><b>Roque</b></a>
           {TABS.map(({ to, label, icon: Icon, match }) => (
