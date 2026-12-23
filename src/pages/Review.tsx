@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowRight, ArrowUpDown, Lightbulb, Play, RotateCcw, Search, Star, Target, Undo2 } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, Lightbulb, Play, RotateCcw, Search, Star, Swords, Target, Undo2 } from 'lucide-react';
 import { Board, type Arrow } from '../components/Board';
 import { ClsIcon } from '../components/clsIcon';
 import { EvalBar, EvalPill, Graph, Moves, PlayerBar, StepTools, Tool } from '../components/game';
+import { Spar, type SparStart } from '../components/Spar';
 import { Taken } from '../components/Taken';
 import { Button, Coach, Empty, Header, IconButton, Page, Progress } from '../components/ui';
 import { other, parseGame, playUci, plyColor, posFromFen, type Color, type ParsedGame, type Ply } from '../lib/chess/core';
-import { explainMove, hintFor } from '../lib/chess/explain';
+import { explainMove, hintFor, withoutAnswer } from '../lib/chess/explain';
 import { sanLine } from '../lib/chess/core';
 import { showSan } from '../lib/chess/french';
 import { put } from '../lib/db/local';
@@ -131,6 +132,7 @@ function Walk({ game, parsed, review, me }: Data) {
   const [side, setSide] = useState<Color>(me);
   const [branch, setBranch] = useState<Branch>();
   const [retry, setRetry] = useState<Retry>();
+  const [spar, setSpar] = useState<SparStart & { shown: boolean }>();
   const showBar = useApp((s) => s.profile.settings.evalBar);
   const seen = useRef(new Map<string, PosEval>());
 
@@ -210,13 +212,25 @@ function Walk({ game, parsed, review, me }: Data) {
       if (!e || loss <= 0.03) { good(`${showSan(r.ply.san)} fonctionne aussi très bien.`); return; }
       const why = explainMove({ fen: retry.fen, uci, cls: loss > 0.2 ? 'gaffe' : loss > 0.1 ? 'erreur' : 'imprecision', mine: true, bestPv: st.pv, replyPv: e.lines[0].pv, before: st.s, after: e.lines[0].score });
       play('rate');
-      setRetry({ ...retry, status: 'non', fen: r.ply.fen, last: uci, uci, text: why.text.replace(/\s?Mieux\s:.*$/, '') || 'Ce n’est pas encore ça.' });
+      setRetry({ ...retry, status: 'non', fen: r.ply.fen, last: uci, uci, text: withoutAnswer(why.text, retry.fen, st.pv[0], 'Ce n’est pas encore ça.') });
       return;
     }
     if (branch) { setBranch({ ...branch, plies: [...branch.plies.slice(0, branch.i + 1), r.ply], i: branch.i + 1 }); return; }
     if (plies[idx + 1]?.uci === uci) { setIdx(idx + 1); return; }
     setBranch({ at: idx, plies: [r.ply], i: 0 });
   };
+
+  /** Jouer d'ici : après un de tes coups ratés, on repart juste avant, pour le comparer au meilleur. */
+  const startSpar = () => {
+    hush();
+    if (branch) { setSpar({ fen, me: side, last, shown: true }); return; }
+    const i = retry ? retry.i : bad && mover === me ? idx : idx + 1;
+    const known = review.evals[i]?.pv[0];
+    const own = plyColor(startFen, i) === me;
+    setSpar({ fen: fenAt(i - 1), me, last: plies[i - 1]?.uci, mine: own ? plies[i]?.uci : undefined, best: own ? known : undefined, shown: !retry || retry.status === 'ok' });
+  };
+  if (spar) return <Spar {...spar} onClose={(seen) => { setSpar(undefined); if (seen && retry?.status === 'joue') setRetry({ ...retry, hint: 2 }); }} />;
+  const over = !retry && !(bad && mover === me) && posFromFen(fen).isEnd();
 
   const nextMoment = moments.find((x) => x > idx);
   const nav = branch
@@ -259,6 +273,7 @@ function Walk({ game, parsed, review, me }: Data) {
               <div className="btns">
                 {retry.status === 'non' && <Button kind="go" icon={<RotateCcw size={19} />} onClick={() => setRetry({ ...retry, status: 'joue', fen: fenAt(retry.i - 1), last: plies[retry.i - 1]?.uci, text: undefined, uci: undefined })}>Réessayer</Button>}
                 {retry.status === 'joue' && <Button icon={<Lightbulb size={19} />} disabled={retry.hint > 1} onClick={() => setRetry({ ...retry, hint: Math.min(2, retry.hint + 1) })}>{retry.hint ? 'Montrer le coup' : 'Indice'}</Button>}
+                {retry.status !== 'attend' && <IconButton label="Jouer la position" onClick={startSpar}><Swords size={22} /></IconButton>}
                 {retry.status === 'ok'
                   ? <Button kind="go" icon={<ArrowRight size={19} />} onClick={() => (nextMoment === undefined ? go(`/partie/${game.id}`, true) : select(nextMoment))}>{nextMoment === undefined ? 'Retour au bilan' : 'Moment suivant'}</Button>
                   : <Button onClick={() => setRetry(undefined)}>Quitter</Button>}
@@ -271,6 +286,7 @@ function Walk({ game, parsed, review, me }: Data) {
                     {bad && mover === me && <Tool icon={<RotateCcw size={22} />} label="Réessayer" onClick={startRetry} />}
                     {m && bestUci && plies[idx].uci !== bestUci && <Tool icon={<Star size={22} />} label="Meilleur" onClick={showBest} />}
                   </>}
+                <Tool icon={<Swords size={22} />} label="Jouer" title="Jouer la position" disabled={over} onClick={startSpar} />
                 <StepTools {...nav} />
                 {!branch && <Tool main icon={<ArrowRight size={22} />} label={nextMoment === undefined ? 'Bilan' : 'Moment clé'} onClick={() => (nextMoment === undefined ? go(`/partie/${game.id}`, true) : select(nextMoment))} />}
               </div>

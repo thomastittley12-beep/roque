@@ -6,6 +6,7 @@ import { COURSES } from '../src/data/courses';
 import { ENDGAMES } from '../src/data/endgames';
 import { LESSONS } from '../src/data/lessons';
 import { INITIAL_FEN, epdOfFen, legalMove, pliesFromSans, posFromFen } from '../src/lib/chess/core';
+import { inShort, withoutAnswer } from '../src/lib/chess/explain';
 import { addLine, addMove, cut, promote, rootOf, tokens, toPgn } from '../src/lib/chess/tree';
 import { BOTS, chesscomEq, eloFrom } from '../src/lib/coach/bots';
 import type { AttemptRow, GameRow } from '../src/lib/db/types';
@@ -186,6 +187,21 @@ describe('contenus', () => {
     expect(new Set(ENDGAMES.map((e) => e.id)).size).toBe(ENDGAMES.length);
     for (const e of ENDGAMES) expect(posFromFen(e.fen).turn, e.id).toBe(e.me);
     for (const l of LESSONS) expect(THEMES[l.theme], l.theme).toBeDefined();
+  });
+});
+
+describe('jouer la position', () => {
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 3';
+  it('ne donne pas la réponse tant qu’on la cherche', () => {
+    expect(withoutAnswer('Ça laisse ton cavalier en prise. Mieux : ♕xf7#, qui donne échec et mat.', fen, 'f3f7', 'Cherche encore.')).toBe('Ça laisse ton cavalier en prise.');
+    // La solution nommée au milieu de la phrase la cacherait mal : on dit autre chose.
+    const named = `Tu avais un mat en un coup avec ${inShort(fen, 'f3f7', true).split(',')[0]}.`;
+    expect(withoutAnswer(named, fen, 'f3f7', 'Cherche encore.')).toBe('Cherche encore.');
+    expect(withoutAnswer('', fen, 'f3f7', 'Cherche encore.')).toBe('Cherche encore.');
+  });
+  it('résume la réponse adverse en une phrase', () => {
+    expect(inShort(fen, 'f3f7', false)).toMatch(/xf7#, qui donne échec et mat\.$/);
+    expect(inShort(fen, 'a1a5', false)).toBe('');
   });
 });
 

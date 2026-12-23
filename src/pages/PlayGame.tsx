@@ -8,7 +8,7 @@ import type { Mood } from '../components/Mascot';
 import { Taken } from '../components/Taken';
 import { Button, Coach, Header, IconButton, Sheet, Toggle } from '../components/ui';
 import { buildPgn, epdOf, epdOfFen, gameEnd, legalMove, other, plyColor, playUci, posFromFen, type Color, type Ply } from '../lib/chess/core';
-import { describeThreat, explainMove, hintFor } from '../lib/chess/explain';
+import { describeThreat, explainMove, hintFor, withoutAnswer } from '../lib/chess/explain';
 import { showSan } from '../lib/chess/french';
 import { withTurn } from '../lib/chess/tactics';
 import { fenOf } from '../lib/chess/core';
@@ -246,7 +246,7 @@ function Table({ init }: { init: LiveGame }) {
       setMarks((m) => ({ ...m, [i]: cls }));
       const serious = cls === 'gaffe' || cls === 'erreur';
       // Le coach ne donne pas la réponse tout de suite : il laisse d'abord chercher.
-      const text = serious ? ex.text.replace(/\s?Mieux\s:.*$/, '') || 'Ce coup te coûte cher.' : ex.text;
+      const text = serious ? withoutAnswer(ex.text, fen, before.lines[0].pv[0], 'Ce coup te coûte cher.') : ex.text;
       setBubble({
         mood: cls === 'brillant' || cls === 'superbe' ? 'fier' : serious ? 'inquiet' : cls === 'imprecision' ? 'pensif' : 'content',
         badge: <><ClsIcon cls={cls} /><span>{showSan(r.ply.san)} : {CLASSES[cls].label.toLowerCase()}</span>{st.evalBar && <EvalPill score={after.lines[0].score} />}</>,

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Eye, Lightbulb, RotateCcw } from 'lucide-react';
+import { ArrowRight, BookOpen, Eye, Lightbulb, RotateCcw, Swords } from 'lucide-react';
 import { Board, type Arrow } from '../components/Board';
+import { Spar } from '../components/Spar';
 import { Button, Coach, Empty, Header } from '../components/ui';
 import { playUci, posFromFen } from '../lib/chess/core';
-import { hintFor } from '../lib/chess/explain';
+import { hintFor, withoutAnswer } from '../lib/chess/explain';
 import { showSan } from '../lib/chess/french';
 import { all, put } from '../lib/db/local';
 import type { CardRow } from '../lib/db/types';
@@ -27,6 +28,7 @@ export function Mistakes() {
   const [hint, setHint] = useState(0);
   const [text, setText] = useState('');
   const [score, setScore] = useState(0);
+  const [spar, setSpar] = useState(false);
   const base = useRef<Promise<PosEval>>(undefined);
   const graded = useRef(false);
   const card = deck?.[i];
@@ -89,7 +91,7 @@ export function Mistakes() {
     setView({ fen: r.ply.fen, last: uci, mark: { square, cls: ok ? 'excellent' : 'manque' } });
     if (ok) { win(r.ply.san, false); return; }
     play('rate'); setSt('rate');
-    setText(uci === card.info.played ? `C’est le coup de ta partie. ${(card.info.text ?? '').replace(/\s?Mieux\s:.*$/, '')}` : 'Pas encore. Regarde les échecs, les prises et les menaces.');
+    setText(uci === card.info.played ? `C’est le coup de ta partie. ${withoutAnswer(card.info.text ?? '', card.fen, card.solution[0], 'Un autre coup était bien plus fort.')}` : 'Pas encore. Regarde les échecs, les prises et les menaces.');
     void grade('rate');
   };
   const best = card.solution[0];
@@ -98,11 +100,18 @@ export function Mistakes() {
     setSt('montre'); setView({ fen: r.ply.fen, last: best, mark: { square: best.slice(2, 4), cls: 'meilleur' } });
     setText(card.info.text ?? ''); play(moveSound(r.ply.san)); void grade('rate');
   };
+  // Le meilleur coup vu en jouant la position compte comme un indice.
+  if (spar) {
+    return (
+      <Spar fen={card.fen} me={me} last={card.info.prev} mine={card.info.played} best={best} shown={st === 'juste' || st === 'montre' || hint === 2}
+        onClose={(seen) => { setSpar(false); if (seen && st !== 'juste' && st !== 'montre') { setHint(2); setSt('joue'); setView({ fen: card.fen, last: card.info.prev }); } }} />
+    );
+  }
   const arrows: Arrow[] = hint === 2 && st === 'joue' ? [{ from: best.slice(0, 2), to: best.slice(2, 4), brush: 'bon' }] : [];
   return (
     <div className="page">
       <Header title={<span className="num">Erreur {i + 1} sur {deck.length}</span>} parent="/puzzles" />
-      <div className="stage">
+      <div className="stage redo">
         <div className="stage-main">
           <Coach compact mood={st === 'juste' ? 'fier' : st === 'rate' ? 'inquiet' : 'pensif'} badge={st === 'juste' ? <span className="ok">Trouvé !</span> : st === 'rate' ? <span className="no">Pas ce coup-là</span> : st === 'montre' ? 'La solution' : 'Une position de ta partie'}>
             {st === 'joue' ? (hint ? hintFor(card.fen, best).text : 'Ici, ton coup t’avait coûté cher. Que joues-tu cette fois ?') : st === 'verifie' ? 'Voyons voir…' : text}
@@ -111,6 +120,7 @@ export function Mistakes() {
         </div>
         <div className="stage-side">
           <div className="bottom">
+            <Button wide icon={<Swords size={19} />} disabled={st === 'verifie'} onClick={() => setSpar(true)}>Jouer la position</Button>
             {st === 'joue' && <div className="btns"><Button icon={<Lightbulb size={19} />} disabled={hint >= 2} onClick={() => setHint(hint + 1)}>{hint ? 'Montrer le coup' : 'Indice'}</Button></div>}
             {st === 'rate' && <div className="btns"><Button icon={<RotateCcw size={19} />} onClick={() => { setSt('joue'); setView({ fen: card.fen, last: card.info.prev }); }}>Réessayer</Button><Button icon={<Eye size={19} />} onClick={show}>Solution</Button></div>}
             {(st === 'juste' || st === 'montre') && <div className="btns">

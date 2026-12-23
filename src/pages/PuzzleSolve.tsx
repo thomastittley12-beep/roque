@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Eye, Lightbulb, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowRight, Check, Eye, Lightbulb, RotateCcw, Search, Swords, X } from 'lucide-react';
 import { PuzzleBoard, type PuzzleBoardHandle } from '../components/PuzzleBoard';
+import { Spar, type SparStart } from '../components/Spar';
 import { Button, Coach, Empty, Header, IconButton } from '../components/ui';
 import type { Color } from '../lib/chess/core';
 import { put, get } from '../lib/db/local';
@@ -9,7 +10,7 @@ import { useInterval } from '../lib/hooks';
 import { explainMiss, explainSolution } from '../lib/puzzles/explain';
 import { byThemes, dailyPuzzle, dayNumber, nearRating } from '../lib/puzzles/load';
 import type { Puzzle, Solving } from '../lib/puzzles/puzzle';
-import { userMoves } from '../lib/puzzles/puzzle';
+import { expectedMove, start, userMoves } from '../lib/puzzles/puzzle';
 import { getQueue } from '../lib/puzzles/queue';
 import { recordPlain, recordRated, seenPuzzles } from '../lib/puzzles/record';
 import { THEMES, mainThemes, themeLabel } from '../lib/puzzles/themes';
@@ -35,9 +36,11 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
   const at = useRef(0);
   const scored = useRef(false);
   const miss = useRef<AbortController>(undefined);
+  const [spar, setSpar] = useState<SparStart & { shown: boolean }>();
+  const wrong = useRef<SparStart>(undefined);
 
   const load = useCallback(async () => {
-    setError(undefined); setPhase({ k: 'joue' }); setHint(0); scored.current = false;
+    setError(undefined); setPhase({ k: 'joue' }); setHint(0); scored.current = false; wrong.current = undefined;
     miss.current?.abort();
     try {
       const seen = await seenPuzzles();
@@ -77,11 +80,19 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
   const onMove = (ok: boolean, uci: string, before: Solving) => {
     setHint(0);
     if (ok) return;
+    const at = before.plies.at(-1)!;
+    wrong.current = { fen: at.fen, me: before.me, last: at.uci, mine: uci, best: expectedMove(before) };
     const c = new AbortController();
     miss.current = c;
     void explainMiss(before, uci, c.signal).then((why) => { if (!c.signal.aborted) setPhase((p) => (p.k === 'rate' ? { ...p, why } : p)); }, () => undefined);
   };
 
+  /** Là où tu t'es trompé, ou au début du problème s'il est réussi. */
+  const startSpar = () => {
+    if (!puzzle) return;
+    const s = start(puzzle);
+    setSpar({ ...(phase.k !== 'juste' && wrong.current ? wrong.current : { fen: s.plies[0].fen, me: s.me, last: s.plies[0].uci, best: puzzle.moves[1] }), shown: phase.k !== 'rate' });
+  };
   const themes = puzzle ? mainThemes(puzzle.themes) : [];
   const secs = Math.floor((Date.now() - t0) / 1000);
   const who = side === 'white' ? 'Trait aux blancs' : 'Trait aux noirs';
@@ -96,8 +107,11 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
       </div>
     );
   }
+  // Le problème reste monté dessous : on le retrouve tel quel.
   return (
-    <div className="page">
+    <>
+    {spar && <Spar {...spar} onClose={() => setSpar(undefined)} />}
+    <div className="page" hidden={!!spar}>
       <Header title={mode === 'classe' ? <span className="num">Classement {rating}</span> : TITLES[mode]} parent="/puzzles" actions={mode === 'classe' && phase.k === 'joue' ? <span className="timer num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span> : undefined} />
       <div className="stage">
         <div className="stage-main">
@@ -124,9 +138,11 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
             {phase.k === 'rate' && <div className="btns">
               <Button icon={<RotateCcw size={19} />} onClick={() => { setPhase({ k: 'joue' }); board.current?.retry(); }}>Réessayer</Button>
               <Button icon={<Eye size={19} />} onClick={() => { setPhase({ k: 'montre' }); board.current?.solve(); }}>Solution</Button>
+              <IconButton label="Jouer la position" onClick={startSpar}><Swords size={22} /></IconButton>
             </div>}
             {(phase.k === 'juste' || phase.k === 'montre') && puzzle && <div className="btns">
               <IconButton label="Analyser" onClick={() => go(`/analyse?fen=${encodeURIComponent(puzzle.fen)}&coups=${puzzle.moves.join(',')}&cote=${side}`)}><Search size={22} /></IconButton>
+              <IconButton label="Jouer la position" onClick={startSpar}><Swords size={22} /></IconButton>
               {mode === 'jour'
                 ? <Button kind="go" big onClick={() => go('/puzzles/classe')}>Continuer avec les classés</Button>
                 : <Button kind="go" big icon={<ArrowRight size={21} />} onClick={() => void load()}>Suivant</Button>}
@@ -135,6 +151,7 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
         </div>
       </div>
     </div>
+    </>
   );
 }
 

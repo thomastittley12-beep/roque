@@ -75,3 +75,16 @@ export function useWakeLock(on: boolean): void {
     return () => { document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => undefined); };
   }, [on]);
 }
+
+/** Écran posé par-dessus un autre, qui garde son état : le geste « retour » du téléphone le ferme. Rend la fonction qui ferme. */
+export function useLayer(onClose: () => void): () => void {
+  const ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(() => {
+    history.pushState({ couche: true }, '');
+    const f = () => ref.current();
+    addEventListener('popstate', f);
+    return () => removeEventListener('popstate', f);
+  }, []);
+  return () => history.back();
+}

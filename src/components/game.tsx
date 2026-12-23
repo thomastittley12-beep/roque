@@ -98,13 +98,15 @@ function useArrows({ idx, max, min = -1, onSelect }: Steps) {
 export function Tool({ icon, label, main, ...rest }: { icon: ReactNode; label: string; main?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={`tool ${main ? 'main' : ''}`} {...rest}>{icon}<span>{label}</span></button>;
 }
+/** Pas à pas : des flèches seules, plus étroites que les autres outils. */
+const Arrow = ({ icon, label, ...rest }: { icon: ReactNode; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" className="tool arrow" aria-label={label} title={label} {...rest}>{icon}</button>;
 export function StepTools(p: Steps) {
   useArrows(p);
   const { idx, max, min = -1, onSelect } = p;
   return (
     <>
-      <Tool icon={<ChevronLeft size={25} strokeWidth={2.4} />} label="Précédent" disabled={idx <= min} onClick={() => onSelect(idx - 1)} />
-      <Tool icon={<ChevronRight size={25} strokeWidth={2.4} />} label="Suivant" disabled={idx >= max} onClick={() => onSelect(idx + 1)} />
+      <Arrow icon={<ChevronLeft size={30} strokeWidth={2.4} />} label="Coup précédent" disabled={idx <= min} onClick={() => onSelect(idx - 1)} />
+      <Arrow icon={<ChevronRight size={30} strokeWidth={2.4} />} label="Coup suivant" disabled={idx >= max} onClick={() => onSelect(idx + 1)} />
     </>
   );
 }

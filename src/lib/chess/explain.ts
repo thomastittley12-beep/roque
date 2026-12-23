@@ -3,7 +3,7 @@ import { attacks } from 'chessops/attacks';
 import { SquareSet } from 'chessops/squareSet';
 import { makeSquare, squareFile, squareRank } from 'chessops/util';
 import { makeSan } from 'chessops/san';
-import { Chess, after, legalMove, other, posFromFen, playUci, type Color, type NormalMove, type Role, type Square } from './core';
+import { Chess, after, legalMove, other, posFromFen, playUci, sanOf, type Color, type NormalMove, type Role, type Square } from './core';
 import {
   VALUE, attackersOf, balance, counts, discoveries, exchange, fileOpen, forkTargets, hangingPieces,
   isPassed, lines, mateInOne, matePattern, phaseOf, rawCapture, trappedPiece, withTurn,
@@ -469,6 +469,23 @@ export function betterMove(before: Chess, bestPv: string[], mine: boolean, score
     if (what) return `Mieux : ${san}, qui ${what}.`;
   }
   return `Mieux : ${san}, qui ${top.say(t)}.`;
+}
+
+/** « ♗xc6, qui prend ton cavalier en c6. » : un coup et son idée principale, en une phrase. */
+export function inShort(fen: string, uci: string, mine: boolean, o: { scoreAfter?: Score; recapture?: boolean } = {}): string {
+  const pos = posFromFen(fen);
+  const m = legalMove(pos, uci);
+  if (!m) return '';
+  const san = showSan(makeSan(pos, m));
+  const top = ideas(pos, m, o).find((i) => i.weight >= 14);
+  return top ? `${san}, qui ${top.say(new Teller({ mine, p: 3 }))}.` : `${san}.`;
+}
+
+/** La même explication sans la réponse, pour laisser chercher. */
+export function withoutAnswer(text: string, fen: string, best: string | undefined, instead: string): string {
+  const cut = text.replace(/\s?Mieux\s:.*$/, '').trim();
+  const san = best ? showSan(sanOf(fen, best)) : '';
+  return !cut || (san && cut.includes(san)) ? instead : cut;
 }
 
 export function explainMove(c: MoveContext): Explanation {
