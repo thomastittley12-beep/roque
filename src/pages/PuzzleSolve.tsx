@@ -42,7 +42,7 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
     try {
       const seen = await seenPuzzles();
       let p: Puzzle | undefined;
-      if (mode === 'jour') p = await dailyPuzzle();
+      if (mode === 'jour') p = await dailyPuzzle(useApp.getState().profile.puzzle.rating);
       else if (mode === 'classe') p = await nearRating(useApp.getState().profile.puzzle.rating, seen);
       else {
         list.current ??= mode === 'revoir' ? getQueue() : await byThemes((query.get('themes') ?? '').split(','), Number(query.get('min') ?? 0), Number(query.get('max') ?? 9999), seen);
@@ -115,9 +115,8 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
           {trail.length > 0 && <div className="trail" aria-label={`${trail.filter(Boolean).length} réussis sur ${trail.length}`}>{trail.slice(-12).map((ok, i) => <i key={i} className={ok ? 'ok' : 'no'}>{ok ? <Check size={15} strokeWidth={3} /> : <X size={15} strokeWidth={3} />}</i>)}</div>}
           {puzzle && phase.k !== 'joue' && (
             <div className="facts">
-              {themes.slice(0, 4).map((t) => <button key={t} type="button" className="tag" title={THEMES[t].what} onClick={() => go(`/puzzles/perso?themes=${t}&min=${rating - 200}&max=${rating + 200}`)}>{themeLabel(t)}</button>)}
               <small className="num">Niveau {puzzle.rating}</small>
-              <a href={`https://lichess.org/training/${puzzle.id}`} target="_blank" rel="noreferrer"><small>Problème {puzzle.id} de Lichess</small></a>
+              {themes.slice(0, 4).map((t) => <button key={t} type="button" className="tag" title={THEMES[t].what} onClick={() => go(`/puzzles/perso?themes=${t}&min=${rating - 200}&max=${rating + 200}`)}>{themeLabel(t)}</button>)}
             </div>
           )}
           <div className="bottom">

@@ -75,8 +75,10 @@ export async function rushPack(n?: number): Promise<Puzzle[]> {
 
 export const dayNumber = (d = new Date()): number => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 
-export async function dailyPuzzle(day = dayNumber()): Promise<Puzzle> {
+/** Le même toute la journée, choisi autour de ton niveau (par paliers de 200, pour ne pas changer en cours de route). */
+export async function dailyPuzzle(rating = 1200, day = dayNumber()): Promise<Puzzle> {
   const idx = await puzzleIndex();
-  const list = await load<Packed[]>('jour.json');
+  const level = Math.max(1000, Math.min(1600, Math.round(rating / 200) * 200));
+  const list = (await load<Packed[]>('jour.json')).filter((p) => Math.abs(p[3] - level) <= 110);
   return unpack(idx, list[((day % list.length) + list.length) % list.length]);
 }
