@@ -19,7 +19,7 @@ import { moveSound, play } from '../lib/sound';
 import { attempt } from './Friends';
 
 export function FriendGame({ id }: { id: string }) {
-  return <Gate title="Partie entre amis" intro="Un ami t’attend pour jouer ! Crée ton compte, ajoute-le par son pseudo, et la partie peut commencer.">{(me) => <Load id={id} me={me} />}</Gate>;
+  return <Gate title="Partie entre amis" start="entrer" intro="Un ami t’attend pour jouer ! Connecte-toi pour le rejoindre. Si Roque est déjà sur ton écran d’accueil, ouvre-le plutôt : le défi t’y attend.">{(me) => <Load id={id} me={me} />}</Gate>;
 }
 
 function Load({ id, me }: { id: string; me: string }) {

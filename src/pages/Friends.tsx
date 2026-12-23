@@ -5,7 +5,7 @@ import { Gate } from '../components/Gate';
 import { Button, Coach, Empty, Header, IconButton, Page, Segmented, Sheet } from '../components/ui';
 import { listeCoups, type Partie } from '../../supabase/functions/jeu/regles';
 import { ago, plural } from '../lib/format';
-import { Refusal, explain } from '../lib/friends/api';
+import { Refusal, explain, serverNow } from '../lib/friends/api';
 import { CADENCES, cadence, cadenceOf, colorOf, foeId, foeName, mineToMove, score } from '../lib/friends/game';
 import { act, friendOf, isOnline, useFriends, useName, type Friend } from '../lib/friends/store';
 import { invite } from '../lib/friends/share';
@@ -21,7 +21,11 @@ export async function attempt(run: () => Promise<unknown>): Promise<boolean> {
   try { await run(); return true; } catch (e) { toast(explain(e), 'erreur'); return false; }
 }
 
-const seenText = (t: number | undefined): string => (isOnline(t) ? 'En ligne' : t ? `Vu ${ago(t)}` : 'Hors ligne');
+const since = (t: number): string => {
+  const min = Math.max(1, Math.round((serverNow() - t) / 60_000));
+  return min < 60 ? `il y a ${min} min` : min < 1440 ? `il y a ${Math.round(min / 60)} h` : ago(t);
+};
+const seenText = (t: number | undefined): string => (isOnline(t) ? 'En ligne' : t ? `Vu ${since(t)}` : 'Hors ligne');
 const colorWord = (p: Partie, me: string): string => (p.hasard ? 'couleurs au hasard' : colorOf(p, me) === 'white' ? 'tu as les blancs' : 'tu as les noirs');
 
 function List({ me }: { me: string }) {
