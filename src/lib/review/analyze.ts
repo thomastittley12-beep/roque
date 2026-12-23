@@ -2,6 +2,7 @@ import { posFromFen, plyColor, epdOfFen, type Color, type Ply } from '../chess/c
 import { explainMove, type Tag } from '../chess/explain';
 import { phaseOf, type Phase } from '../chess/tactics';
 import type { Uci } from '../engine/uci';
+import type { Book } from '../openings';
 import { gameAccuracy } from './accuracy';
 import { classify, type PosEval } from './classify';
 import type { Cls } from './classes';
@@ -24,7 +25,6 @@ export interface Review {
   opening?: { eco: string; name: string; ply: number };
 }
 
-export type OpeningLookup = (epd: string) => { eco: string; name: string } | undefined;
 
 /** Évaluation d'une position terminée, sans passer par le moteur. */
 export function terminalEval(fen: string): PosEval | undefined {
@@ -55,7 +55,7 @@ export interface BuildInput {
   startFen: string;
   plies: Ply[];
   evals: PosEval[];
-  lookup?: OpeningLookup;
+  opening?: Book;
   ratings?: { white?: number; black?: number };
 }
 
@@ -67,11 +67,11 @@ export const capturedOn = (fen: string, uci: string): string | undefined => {
   return target && target.color !== pos.turn ? sq : undefined;
 };
 
-export function buildReview({ startFen, plies, evals, lookup, ratings }: BuildInput): Review {
+export function buildReview({ startFen, plies, evals, opening: ref, ratings }: BuildInput): Review {
   const moves: ReviewedMove[] = [];
   const phases: Phase[] = [];
   let opening: Review['opening'];
-  let book = true;
+  let book = !!ref;
   let prevLoss = 0;
   let prevTo: string | undefined;
   plies.forEach((ply, i) => {
@@ -79,15 +79,16 @@ export function buildReview({ startFen, plies, evals, lookup, ratings }: BuildIn
     const pos = posFromFen(fen);
     phases.push(phaseOf(pos));
     const color = plyColor(startFen, i);
-    const named = lookup?.(epdOfFen(ply.fen));
+    const epd = epdOfFen(ply.fen);
+    const named = ref?.name(epd);
     if (named) opening = { ...named, ply: i };
-    // La théorie s'arrête au premier coup inconnu (un trou d'un demi-coup est toléré).
-    if (book && !named && !(lookup && plies[i + 1] && lookup(epdOfFen(plies[i + 1].fen)))) book = false;
+    // La théorie s'arrête au premier coup inconnu.
+    if (book && !ref!.has(epd)) book = false;
     let legal = 0;
     for (const d of pos.allDests().values()) legal += d.size();
     const r = classify({
       fen, uci: ply.uci, color, before: evals[i], after: evals[i + 1], prevLoss, prevTo,
-      inBook: book && !!lookup, legalCount: legal, rating: ratings?.[color],
+      inBook: book, legalCount: legal, rating: ratings?.[color],
     });
     const m: ReviewedMove = { cls: r.cls, loss: Math.round(r.loss * 1000) / 1000 };
     if (['imprecision', 'erreur', 'gaffe', 'manque'].includes(r.cls)) {

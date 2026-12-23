@@ -25,7 +25,7 @@ export const poolSize = (): number => {
 };
 
 /** Moteurs jetables pour analyser une partie entière. */
-export function enginePool(n = poolSize()): { engines: Uci[]; dispose: () => void } {
-  const engines = Array.from({ length: n }, () => new Uci(webPort(), 16));
+export function enginePool(max = poolSize()): { engines: Uci[]; dispose: () => void } {
+  const engines = Array.from({ length: Math.min(max, poolSize()) }, () => new Uci(webPort(), 16));
   return { engines, dispose: () => engines.forEach((e) => e.dispose()) };
 }
