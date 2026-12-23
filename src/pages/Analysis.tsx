@@ -87,7 +87,7 @@ export function Analysis({ query }: { query: URLSearchParams }) {
           </div>
           <div className="tree" ref={box}>
             {!toks.length && <small>Tes coups s’affichent ici. Reviens en arrière et joue autre chose pour créer une variante.</small>}
-            {toks.map((k, i) => (k.t === 'open' ? <span key={i} className="par">(</span> : k.t === 'close' ? <span key={i} className="par">)</span>
+            {toks.map((k, i) => (k.t === 'open' ? <span key={`p${i}`} className="par">(</span> : k.t === 'close' ? <span key={`p${i}`} className="par">)</span>
               : <button key={k.node.id} type="button" className="mv" aria-current={k.node === cur ? 'step' : undefined} onClick={() => setCur(k.node)}>{k.no && <span className="no">{k.no}</span>}{showSan(k.node.ply!.san)}</button>))}
           </div>
           <div className="bottom">
@@ -100,7 +100,7 @@ export function Analysis({ query }: { query: URLSearchParams }) {
       {sheet && (
         <Options
           fen={cur.fen} pgn={() => toPgn(root, cur)} side={side} onSide={setSide} onClose={() => setSheet(false)} onPlay={() => void playHere()} canPlay={!pos.isEnd()}
-          onPromote={cur.parent && cur.parent.kids[0] !== cur ? () => { promote(cur); setSheet(false); } : undefined}
+          onPromote={pathOf(cur).some((n) => n.parent!.kids[0] !== n) ? () => { promote(cur); setSheet(false); } : undefined}
           onLoad={(r) => { seen.current.clear(); setRoot(r); setCur(r); setSheet(false); }}
         />
       )}
