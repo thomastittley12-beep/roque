@@ -51,7 +51,54 @@ describe('sécurité par ligne', () => {
     await expect(as(A, `insert into public.runs (id, updated_at) values ('y', 1)`, [], false)).rejects.toThrow(/row-level security/);
   });
   it('cache la liste des comptes', async () => {
-    await expect(as(A, 'select * from public.accounts')).rejects.toThrow(/permission denied/);
+    await expect(as(null, 'select pseudo from public.accounts')).rejects.toThrow(/permission denied/);
+    await expect(as(A, 'select created_at from public.accounts')).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('amis', () => {
+  const C = '00000000-0000-4000-8000-00000000000c';
+  const voit = async (who: string) => (await as(who, 'select pseudo from public.accounts order by pseudo')).rows.map((r) => r.pseudo);
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users values ('${C}');
+      insert into public.accounts (pseudo, nom, user_id) values ('ana', 'Ana', '${A}'), ('bob', 'bob', '${B}'), ('cloe', 'Cloe', '${C}');
+      insert into public.amities (a, b, a_nom, b_nom, par, statut) values ('${A}', '${B}', 'Ana', 'bob', '${A}', 'attente');
+      insert into public.parties (id, blanc, noir, blanc_nom, noir_nom, par, statut, coups) values ('00000000-0000-4000-8000-0000000000f1', '${B}', '${A}', 'bob', 'Ana', '${B}', 'en-cours', 'e2e4');`);
+  });
+  it('un ami n’est visible qu’une fois la demande acceptée', async () => {
+    expect(await voit(A)).toEqual(['ana']);
+    await db.exec(`update public.amities set statut = 'amis'`);
+    expect(await voit(A)).toEqual(['ana', 'bob']);
+    expect(await voit(C)).toEqual(['cloe']);
+    expect((await as(C, 'select * from public.amities')).rows).toHaveLength(0);
+  });
+  it('une partie n’est lisible que par ses deux joueurs, et modifiable par personne', async () => {
+    expect((await as(A, 'select * from public.parties')).rows).toHaveLength(1);
+    expect((await as(B, 'select * from public.parties')).rows).toHaveLength(1);
+    expect((await as(C, 'select * from public.parties')).rows).toHaveLength(0);
+    expect((await as(A, 'select * from public.parties', [], false)).rows).toHaveLength(0);
+    await expect(as(A, `update public.parties set resultat = '0-1', statut = 'finie'`)).rejects.toThrow(/permission denied/);
+    await expect(as(A, `delete from public.parties`)).rejects.toThrow(/permission denied/);
+    await expect(as(A, `insert into public.amities (a, b, a_nom, b_nom, par, statut) values ('${A}', '${C}', 'Ana', 'Cloe', '${A}', 'amis')`)).rejects.toThrow(/permission denied/);
+    await expect(as(null, 'select * from public.parties')).rejects.toThrow(/permission denied/);
+  });
+  it('tient le score entre deux amis', async () => {
+    await db.exec(`update public.parties set statut = 'finie', resultat = '0-1', raison = 'mat'; update public.parties set v = 9;`);
+    expect((await as(B, 'select a_gagne, b_gagne, nulles from public.amities')).rows).toEqual([{ a_gagne: 1, b_gagne: 0, nulles: 0 }]);
+  });
+  it('ne laisse signaler que sa propre présence, à l’heure du serveur', async () => {
+    await db.exec(`update public.accounts set nom = nom; alter table public.accounts disable trigger vu_maintenant; update public.accounts set vu_a = '2020-01-01'; alter table public.accounts enable trigger vu_maintenant;`);
+    await as(A, `update public.accounts set vu_a = '2099-01-01' where pseudo in ('ana', 'bob')`);
+    const r = (await db.query<{ pseudo: string; an: number }>('select pseudo, extract(year from vu_a)::int as an from public.accounts order by pseudo')).rows;
+    expect(r.map((x) => [x.pseudo, x.an === new Date().getUTCFullYear()])).toEqual([['ana', true], ['bob', false], ['cloe', false]]);
+    await expect(as(A, `update public.accounts set nom = 'ANA'`)).rejects.toThrow(/permission denied/);
+  });
+  it('s’efface avec le compte', async () => {
+    await db.exec(`delete from auth.users where id = '${B}'`);
+    expect((await db.query('select 1 from public.amities')).rows).toHaveLength(0);
+    expect((await db.query('select 1 from public.parties')).rows).toHaveLength(0);
+    expect(await voit(A)).toEqual(['ana']);
+    await db.exec(`insert into auth.users values ('${B}')`);
   });
 });
 
@@ -79,8 +126,16 @@ describe('synchronisation', () => {
 });
 
 describe('plafond de comptes', () => {
-  it('s’arrête à dix', async () => {
-    for (let i = 0; i < 10; i++) await db.query('insert into public.accounts (pseudo) values ($1)', [`joueur${i}`]);
-    await expect(db.query(`insert into public.accounts (pseudo) values ('trop')`)).rejects.toThrow(/plus de place/);
+  it('ralentit après douze comptes en une heure', async () => {
+    await db.exec('delete from public.accounts');
+    for (let i = 0; i < 12; i++) await db.query('insert into public.accounts (pseudo, nom) values ($1, $1)', [`joueur${i}`]);
+    await expect(db.query(`insert into public.accounts (pseudo, nom) values ('trop', 'trop')`)).rejects.toThrow(/trop de comptes/);
+  });
+  it('s’arrête à cinquante', async () => {
+    for (let i = 12; i < 50; i++) await db.query(`insert into public.accounts (pseudo, nom, created_at) values ($1, $1, now() - interval '1 day')`, [`joueur${i}`]).catch(async () => {
+      await db.exec(`update public.accounts set created_at = now() - interval '2 hours'`);
+      await db.query(`insert into public.accounts (pseudo, nom) values ($1, $1)`, [`joueur${i}`]);
+    });
+    await expect(db.query(`insert into public.accounts (pseudo, nom) values ('trop', 'trop')`)).rejects.toThrow(/plus de place/);
   });
 });

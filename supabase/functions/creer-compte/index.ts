@@ -30,15 +30,17 @@ Deno.serve(async (req: Request) => {
     return gone.error ? reply(500, { error: 'suppression' }) : reply(200, { ok: true });
   }
 
-  const pseudo = typeof body.pseudo === 'string' ? body.pseudo.trim().toLowerCase() : '';
+  const nom = typeof body.pseudo === 'string' ? body.pseudo.trim() : '';
+  const pseudo = nom.toLowerCase();
   const password = typeof body.password === 'string' ? body.password : '';
   if (!/^[a-z0-9_-]{3,20}$/.test(pseudo)) return reply(400, { error: 'pseudo' });
   if (password.length < 8 || password.length > 72) return reply(400, { error: 'mot-de-passe' });
 
-  const slot = await admin.from('accounts').insert({ pseudo });
+  const slot = await admin.from('accounts').insert({ pseudo, nom });
   if (slot.error) {
     if (slot.error.code === '23505') return reply(409, { error: 'pris' });
     if (slot.error.code === 'P0001') return reply(403, { error: 'complet' });
+    if (slot.error.code === 'P0002') return reply(429, { error: 'trop-vite' });
     return reply(500, { error: 'serveur' });
   }
   const { data, error } = await admin.auth.admin.createUser({
