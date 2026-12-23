@@ -37,6 +37,7 @@ function Connected() {
     const left = (await Promise.all(TABLES.map((t) => dirtyRows(t)))).reduce((n, r) => n + r.length, 0);
     if (left && !confirm(`${plural(left, 'élément n’est', 'éléments ne sont')} pas encore sur ton compte. Te déconnecter les effacerait. Continuer ?`)) { setBusy(false); return; }
     stopFriends();
+    useApp.setState({ session: undefined });
     await signOut();
     await wipe();
     location.hash = '/';

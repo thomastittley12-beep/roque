@@ -9,7 +9,6 @@ import { Button, Card, Coach, Header, IconButton } from '../components/ui';
 import { loadGame, type LiveGame } from '../lib/coach/live';
 import { botById } from '../lib/coach/bots';
 import type { AttemptRow, CardRow, GameRow } from '../lib/db/types';
-import { hasSession } from '../lib/db/account';
 import { dayOf, dec, plural, streak } from '../lib/format';
 import { cadenceOf, foeName, mineToMove } from '../lib/friends/game';
 import { friendOf, useFriends, useName, waiting } from '../lib/friends/store';
@@ -43,7 +42,6 @@ function planOf(games: GameRow[], cards: CardRow[], attempts: AttemptRow[]): Ste
 export function Home() {
   const profile = useApp((s) => s.profile);
   const session = useApp((s) => s.session);
-  const checked = useApp((s) => s.checked);
   const games = useRows('games');
   const cards = useRows('cards');
   const attempts = useRows('attempts');
@@ -94,7 +92,7 @@ export function Home() {
           ))}
         </ol>
         {next && <Button kind="go" big wide onClick={() => go(next.to)}>{left === plan.length ? 'Commencer' : 'Continuer'}</Button>}
-        {checked && !session && (
+        {!session && (
           <Card onClick={() => go('/compte')} className="resume">
             <span className="row-main"><b>Crée ton compte</b><small>Tes progrès te suivent partout, et tu peux jouer contre tes amis</small></span><UserPlus size={24} />
           </Card>
@@ -117,10 +115,8 @@ export function Home() {
 function Welcome() {
   const update = useApp((s) => s.update);
   const session = useApp((s) => s.session);
-  const checked = useApp((s) => s.checked);
   const name = useName();
   const [step, setStep] = useState<'debut' | SignMode | 'parties'>('debut');
-  if (!checked && hasSession()) return <div className="page" />;
   if (!session && (step === 'creer' || step === 'entrer')) {
     return (
       <div className="page">

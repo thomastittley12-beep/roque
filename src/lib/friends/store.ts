@@ -1,7 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { jouer, listeCoups, restant, trait, type Partie } from '../../../supabase/functions/jeu/regles';
-import { supabase } from '../db/account';
+import { reopen, supabase } from '../db/account';
 import { go } from '../router';
 import { play } from '../sound';
 import { toast, useApp } from '../state';
@@ -209,6 +209,9 @@ export function startFriends(me: string): void {
 
   const connect = async () => {
     const sb = await supabase();
+    // Sans l'identité du compte, le serveur accepterait l'abonnement sans jamais rien envoyer.
+    if (!(await sb.auth.getSession()).data.session) return;
+    await sb.realtime.setAuth();
     if (!on) return;
     if (ch) void sb.removeChannel(ch);
     const mine = ch = sb.channel(`amis-${me}-${Date.now()}`)
@@ -220,11 +223,21 @@ export function startFriends(me: string): void {
         if (s === 'SUBSCRIBED') void refresh();
       });
   };
-  const wake = () => {
+  const wake = async () => {
     if (document.hidden) return;
+    await reopen();
+    if (!on) return;
     void beat();
     void refresh();
     if (!now().live || ch?.state !== 'joined') void connect();
+  };
+  /** Le temps réel est coupé : on relit tout, puis on le rebranche s'il ne revient pas seul. */
+  const retry = async () => {
+    if (document.hidden || now().live) return;
+    await reopen();
+    if (!on) return;
+    await refresh();
+    if (on && !now().live && !now().offline && ch?.state !== 'joining') void connect();
   };
   const tick = () => {
     if (document.hidden) return;
@@ -241,7 +254,7 @@ export function startFriends(me: string): void {
   void refresh().catch(() => useFriends.setState({ offline: true }));
   void connect();
   void beat();
-  const timers = [setInterval(tick, 500), setInterval(() => void beat(), 45_000), setInterval(() => { if (location.hash.startsWith('#/amis')) void look(); }, 15_000), setTimeout(() => void look(), 4000), setInterval(() => { if (!document.hidden && !now().live) void refresh(); }, 20_000)];
+  const timers = [setInterval(tick, 500), setInterval(() => void beat(), 45_000), setInterval(() => { if (location.hash.startsWith('#/amis')) void look(); }, 15_000), setTimeout(() => void look(), 4000), setTimeout(() => { if (!now().loaded) useFriends.setState({ offline: true }); }, 5000), setInterval(() => void retry(), 20_000)];
   document.addEventListener('visibilitychange', wake);
   addEventListener('online', wake);
   const title = useFriends.subscribe((s) => { const n = waiting(s); document.title = n ? `(${n}) Roque` : 'Roque'; });

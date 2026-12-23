@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { setNotation } from './chess/french';
 import { SETTINGS, newProfile } from './db/defaults';
-import { currentSession, hasSession, supabase, type Session } from './db/account';
+import { onClosed, reopen, storedSession, supabase, type Session } from './db/account';
 import { age, get, onChange, put, touchAll } from './db/local';
 import type { ProfileRow, Settings } from './db/types';
 
@@ -12,8 +12,6 @@ interface App {
   ready: boolean;
   profile: ProfileRow;
   session?: Session;
-  /** On sait si un compte est ouvert sur cet appareil. */
-  checked: boolean;
   sync: { status: SyncStatus; at?: number; error?: string };
   toasts: Toast[];
   update(patch: Partial<ProfileRow>): Promise<void>;
@@ -25,7 +23,6 @@ interface App {
 let toastId = 0;
 export const useApp = create<App>((set, getState) => ({
   ready: false,
-  checked: false,
   profile: { ...newProfile(), updatedAt: 0 },
   sync: { status: 'local' },
   toasts: [],
@@ -77,12 +74,17 @@ export function syncNow(sendOnly = false): Promise<void> {
     if (!navigator.onLine) { useApp.setState({ sync: { ...useApp.getState().sync, status: 'attente' } }); return; }
     useApp.setState({ sync: { ...useApp.getState().sync, status: 'envoi', error: undefined } });
     try {
+      await reopen();
       const [sb, remote] = await Promise.all([supabase(), import('./db/remote')]);
       if (!sendOnly) await remote.pull(sb, session.userId);
       await remote.push(sb);
       useApp.setState({ sync: { status: 'ok', at: Date.now() } });
     } catch (e) {
-      useApp.setState({ sync: { ...useApp.getState().sync, status: 'erreur', error: e instanceof Error ? e.message : String(e) } });
+      const text = e instanceof Error ? e.message : String(e);
+      // Serveur injoignable : rien n'est perdu, on réessaie tout seul.
+      const away = /fetch|network|load failed|connection/i.test(text) || !navigator.onLine;
+      useApp.setState({ sync: { ...useApp.getState().sync, status: away ? 'attente' : 'erreur', error: away ? undefined : text } });
+      if (!document.hidden) syncSoon(30_000);
     }
   })().finally(() => { running = undefined; });
   return running;
@@ -94,7 +96,7 @@ export function syncSoon(ms = 2500): void {
 
 export async function boot(): Promise<void> {
   const profile = await readProfile();
-  useApp.setState({ profile, ready: true });
+  useApp.setState({ profile, session: storedSession(), ready: true });
   applySettings(profile.settings);
   onChange((t) => {
     if (t === 'profile') void readProfile().then((p) => { if (p.updatedAt > useApp.getState().profile.updatedAt) { useApp.setState({ profile: p }); applySettings(p.settings); } });
@@ -102,11 +104,16 @@ export async function boot(): Promise<void> {
   });
   // Un message qui mène ailleurs n'a plus de sens une fois qu'on y est.
   addEventListener('hashchange', () => useApp.setState({ toasts: useApp.getState().toasts.filter((t) => !t.action) }));
-  addEventListener('online', () => { if (useApp.getState().session) syncSoon(200); else void openSession(); });
+  addEventListener('online', () => syncSoon(200));
+  onClosed(() => {
+    if (!useApp.getState().session) return;
+    useApp.setState({ session: undefined, sync: { status: 'local' } });
+    toast('Ta session a expiré. Reconnecte-toi pour retrouver ton compte.', 'info', { label: 'Compte', run: () => { location.hash = '/compte'; } });
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); void syncNow(true); } else syncSoon(500); });
   void navigator.storage?.persist?.().catch(() => undefined);
   setTimeout(() => void import('./review/service').then((m) => m.refreshReviews()).catch(() => undefined), 1500);
-  await openSession();
+  syncSoon(300);
 }
 
 /** Branche un compte sur cet appareil : ce qui s'y trouve déjà part vers le compte. */
@@ -119,20 +126,10 @@ export async function joinAccount(session: Session, isNew: boolean, pseudo: stri
     useApp.setState({ profile: { ...before, updatedAt: 1 } });
     await age('profile', 'me');
   }
-  useApp.setState({ session, checked: true });
+  useApp.setState({ session });
   await syncNow();
   if (isNew) return;
   const p = useApp.getState().profile;
   const patch = { chesscom: p.chesscom ?? before.chesscom, lichess: p.lichess ?? before.lichess, pseudo: p.pseudo ?? pseudo, onboarded: true };
   if ((Object.keys(patch) as (keyof typeof patch)[]).some((k) => p[k] !== patch[k])) await useApp.getState().update(patch);
-}
-
-async function openSession(): Promise<void> {
-  if (hasSession()) {
-    try {
-      const session = await currentSession();
-      if (session) { useApp.setState({ session }); syncSoon(300); }
-    } catch { /* hors ligne : on réessaie au retour du réseau */ }
-  }
-  useApp.setState({ checked: true });
 }

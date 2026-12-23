@@ -1,5 +1,5 @@
 import type { Partie } from '../../../supabase/functions/jeu/regles';
-import { PUBLISHABLE, SUPABASE_URL, supabase } from '../db/account';
+import { PUBLISHABLE, SUPABASE_URL, reopen, storedSession, supabase } from '../db/account';
 
 /** Lien entre deux personnes, avec le score de leurs parties. `a` et `b` sont rangés par identifiant. */
 export interface Link {
@@ -48,8 +48,16 @@ const ENDPOINT = `${SUPABASE_URL}/functions/v1/jeu`;
 const NEAR = `${ENDPOINT}?forceFunctionRegion=ca-central-1`;
 
 export async function request(action: string, params: object = {}): Promise<Reply> {
-  const { data } = await (await supabase()).auth.getSession();
-  if (!data.session) throw new Refusal('session');
+  // Hors ligne, renouveler une vieille session peut prendre trente secondes : on n'attend pas si longtemps.
+  const { data } = await Promise.race([
+    (await supabase()).auth.getSession(),
+    new Promise<never>((_, no) => { setTimeout(() => no(new Error('délai')), 10_000); }),
+  ]);
+  if (!data.session) {
+    if (!storedSession()) throw new Refusal('session');
+    void reopen();
+    throw new Error('réseau');
+  }
   const init = (): RequestInit => ({
     method: 'POST', keepalive: true, signal: AbortSignal.timeout(10_000),
     headers: { 'Content-Type': 'application/json', apikey: PUBLISHABLE, Authorization: `Bearer ${data.session!.access_token}` },
