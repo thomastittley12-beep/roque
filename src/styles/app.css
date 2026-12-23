@@ -247,6 +247,7 @@ cg-board square.faux { background: rgba(217, 58, 53, .6); }
 .welcome > .mascot { width: 132px; height: auto; margin-bottom: -4px; }
 .welcome p { text-wrap: balance; }
 .welcome h1 { font-size: 30px; } .welcome > p { color: var(--ink2); max-width: 40ch; }
+.welcome > p + .btn { margin-top: 12px; }
 .welcome .form { text-align: left; margin-top: 6px; } .welcome .form > p { text-align: center; }
 
 /* Parties */

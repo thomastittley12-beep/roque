@@ -6,7 +6,7 @@ import { Button, Coach, Page, Sheet } from '../components/ui';
 import { changePassword, deleteAccount, signOut } from '../lib/db/account';
 import { TABLES, all, dirtyRows, wipe } from '../lib/db/local';
 import { plural } from '../lib/format';
-import { useName } from '../lib/friends/store';
+import { stopFriends, useName } from '../lib/friends/store';
 import { go } from '../lib/router';
 import { syncNow, toast, useApp } from '../lib/state';
 
@@ -36,6 +36,7 @@ function Connected() {
     await syncNow();
     const left = (await Promise.all(TABLES.map((t) => dirtyRows(t)))).reduce((n, r) => n + r.length, 0);
     if (left && !confirm(`${plural(left, 'élément n’est', 'éléments ne sont')} pas encore sur ton compte. Te déconnecter les effacerait. Continuer ?`)) { setBusy(false); return; }
+    stopFriends();
     await signOut();
     await wipe();
     location.hash = '/';

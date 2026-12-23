@@ -90,7 +90,15 @@ async function revanche(moi: string, id: string, t: number): Promise<Partie> {
     const deja = p.revanche ? await chercher(p.revanche) : null;
     // Une revanche déjà jouée ou annulée laisse la place à une nouvelle.
     if (deja && (deja.statut === 'defi' || deja.statut === 'en-cours')) return deja.par === moi ? deja : modifier(deja.id, moi, (x) => (x.statut === 'defi' ? accepter(x, moi, t) : {}));
-    const q = await creer(moi, p.blanc === moi ? p.noir : p.blanc, p.noir, { hasard: false, base_ms: p.base_ms, inc_ms: p.inc_ms });
+    let q: Partie;
+    try {
+      q = await creer(moi, p.blanc === moi ? p.noir : p.blanc, p.noir, { hasard: false, base_ms: p.base_ms, inc_ms: p.inc_ms });
+    } catch (e) {
+      // L'autre vient de demander la même revanche : vous la voulez tous les deux, elle commence.
+      const r = e instanceof RefusPartie && e.code === 'defi-recu' ? e.partie : undefined;
+      if (r && r.blanc === p.noir && r.base_ms === p.base_ms && r.inc_ms === p.inc_ms) return modifier(r.id, moi, (x) => (x.statut === 'defi' ? accepter(x, moi, t) : {}));
+      throw e;
+    }
     const lie = sur(await admin.from('parties').update({ revanche: q.id, v: p.v + 1, maj_a: new Date().toISOString() }).eq('id', id).eq('v', p.v).select('id').maybeSingle());
     if (lie) return q;
     // L'autre a demandé la sienne au même instant : on garde la sienne.

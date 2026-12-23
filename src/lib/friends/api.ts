@@ -14,7 +14,7 @@ const WHY: Record<string, string> = {
   inconnu: 'Personne n’a ce pseudo. Vérifie l’orthographe avec ton ami.',
   soi: 'C’est ton propre pseudo !',
   'deja-amis': 'Vous êtes déjà amis.',
-  'plus-tard': 'Ta demande a été refusée. Tu pourras réessayer demain.',
+  'plus-tard': 'Pas possible aujourd’hui. Demande-lui de t’ajouter, ou réessaie demain.',
   trop: 'Tu as atteint la limite. Fais un peu de ménage d’abord.',
   'pas-amis': 'Vous n’êtes plus amis.',
   demande: 'Cette demande n’existe plus.',

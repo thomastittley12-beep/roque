@@ -15,7 +15,7 @@ export const score = (wins: number, draws: number): string => `${wins + Math.flo
 
 export const REASONS: Record<Raison, string> = {
   mat: 'échec et mat', abandon: 'abandon', temps: 'temps écoulé', pat: 'pat', materiel: 'matériel insuffisant', repetition: 'triple répétition',
-  '50coups': 'règle des 50 coups', accord: 'nulle d’un commun accord', 'temps-materiel': 'temps écoulé contre matériel insuffisant',
+  '50coups': 'règle des 50 coups', accord: 'accord des deux joueurs', 'temps-materiel': 'temps écoulé contre matériel insuffisant',
   refus: 'défi refusé', annulation: 'partie annulée',
 };
 
