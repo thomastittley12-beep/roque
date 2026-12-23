@@ -1,7 +1,7 @@
 import type { ProfileRow, Settings } from './types';
 
 export const SETTINGS: Settings = {
-  theme: 'sombre', board: 'roque', pieces: 'classique', notation: 'figurine', sounds: true, voice: false, analysis: 'standard',
+  theme: 'sombre', board: 'roque', pieces: 'roque', notation: 'figurine', sounds: true, voice: false, analysis: 'standard',
   evalBar: true, suggestions: false, threats: true, coachLevel: 800, coords: true,
 };
 

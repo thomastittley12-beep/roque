@@ -12,11 +12,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/gabarito": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.121.0",
     "chessground": "^9.2.1",
     "chessops": "^0.15.2",
     "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
