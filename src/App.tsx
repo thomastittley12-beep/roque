@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { BookOpen, Dumbbell, House, Puzzle, Swords } from 'lucide-react';
 import { Button, Empty, Toasts } from './components/ui';
+import { Mascot } from './components/Mascot';
 import { useRoute } from './lib/router';
 import { useApp } from './lib/state';
 import { Home } from './pages/Home';
@@ -14,6 +15,7 @@ const PuzzleSolve = lazy(() => import('./pages/PuzzleSolve').then((m) => ({ defa
 const Rush = lazy(() => import('./pages/Rush').then((m) => ({ default: m.Rush })));
 const Mistakes = lazy(() => import('./pages/Mistakes').then((m) => ({ default: m.Mistakes })));
 const Train = lazy(() => import('./pages/Train').then((m) => ({ default: m.Train })));
+const Tactics = lazy(() => import('./pages/Tactics').then((m) => ({ default: m.Tactics })));
 const Openings = lazy(() => import('./pages/Openings').then((m) => ({ default: m.Openings })));
 const Course = lazy(() => import('./pages/Course').then((m) => ({ default: m.Course })));
 const Endgames = lazy(() => import('./pages/Endgames').then((m) => ({ default: m.Endgames })));
@@ -50,7 +52,7 @@ function Screen() {
       if (b === 'erreurs') return <Mistakes />;
       if (b === 'rush' || b === 'battle') return <Rush key={`${b}${c}`} mode={b === 'battle' ? 'battle' : c} />;
       return <PuzzleSolve key={`${b}${query}`} mode={b} query={query} />;
-    case 'entrainer': return <Train />;
+    case 'entrainer': return b === 'tactique' ? <Tactics key={c} theme={c} /> : <Train />;
     case 'ouvertures': return b === 'explorer' ? <Openings query={query} /> : b ? <Course key={b} id={b} /> : <Train section="ouvertures" />;
     case 'finales': return <Endgames key={b} id={b} />;
     case 'vision': return <Vision />;
@@ -98,6 +100,7 @@ export function App() {
       </div>
       {!immersive(parts) && (
         <nav className="tabs" aria-label="Navigation">
+          <a href="#/" className="brand" aria-hidden="true" tabIndex={-1}><Mascot size={40} /><b>Roque</b></a>
           {TABS.map(({ to, label, icon: Icon, match }) => (
             <a key={to} href={`#${to}`} aria-current={match.includes(here) ? 'page' : undefined}><Icon size={24} strokeWidth={2.2} />{label}</a>
           ))}

@@ -96,3 +96,12 @@ export async function wipe(): Promise<void> {
   await Promise.all([...TABLES, 'kv'].map((t) => d.clear(t)));
   TABLES.forEach(emit);
 }
+
+/** Marque tout comme à envoyer : utile au premier branchement d'un compte. */
+export async function touchAll(): Promise<void> {
+  for (const t of TABLES) {
+    const tx = (await db()).transaction(t, 'readwrite');
+    for (const r of (await tx.store.getAll()) as Tables[Table][]) if (r.updatedAt > 0) await tx.store.put({ ...r, dirty: 1 });
+    await tx.done;
+  }
+}

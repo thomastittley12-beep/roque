@@ -126,7 +126,7 @@ export function Rush({ mode: raw }: { mode?: string }) {
   return (
     <div className="page">
       <Header title={side === 'white' ? 'Trait aux blancs' : 'Trait aux noirs'} onBack={() => (tried.length ? void stop(tried) : back('/puzzles'))} />
-      <div className="stage">
+      <div className="stage rush">
         <div className="stage-main">
           <div className="race">
             <div className="me"><b className="huge num">{score}</b><Strikes n={strikes} /></div>

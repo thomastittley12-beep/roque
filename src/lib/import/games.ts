@@ -60,6 +60,12 @@ export async function chesscomProfile(user: string): Promise<{ username: string;
   return { username, ratings };
 }
 
+export async function lichessProfile(user: string): Promise<{ username: string; ratings: Partial<Record<TimeClass, number>> }> {
+  const p = await (await json(`https://lichess.org/api/user/${encodeURIComponent(user.trim())}`)).json();
+  const of = (k: string): number | undefined => (p.perfs?.[k]?.games ? p.perfs[k].rating : undefined);
+  return { username: p.username, ratings: { bullet: of('bullet'), blitz: of('blitz'), rapid: of('rapid'), classical: of('classical'), daily: of('correspondence') } };
+}
+
 /** Dernières parties, du mois le plus récent au plus ancien. */
 export async function fetchChesscom(user: string, o: { max?: number; since?: number; onProgress?: (n: number) => void } = {}): Promise<NewGame[]> {
   const max = o.max ?? 50;

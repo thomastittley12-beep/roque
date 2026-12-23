@@ -59,3 +59,14 @@ export async function maiaMoves(fen: string, elo: number, foe = elo): Promise<Ma
   });
   return decode(fen, res.logits.subarray(0, MOVES), res.value);
 }
+
+/** Efface le modèle de cet appareil ; il se retéléchargera au besoin. */
+export async function dropMaia(): Promise<void> {
+  worker?.terminate();
+  worker = undefined;
+  loading = undefined;
+  pending.forEach((p) => p.reject(new Error('Modèle effacé')));
+  pending.clear();
+  await caches.delete('roque-modeles-v1');
+  set({ status: 'vide', progress: 0, error: undefined });
+}

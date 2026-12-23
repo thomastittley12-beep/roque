@@ -338,7 +338,7 @@ function Table({ init }: { init: LiveGame }) {
   return (
     <div className="page">
       <Header title={coach ? 'Avec le coach' : foeName} parent="/jouer" actions={<IconButton label="Options" onClick={() => setMenu(true)}><Settings2 size={22} /></IconButton>} />
-      <div className="stage">
+      <div className="stage game">
         <div className="stage-main">
           {coach
             ? <Coach compact mood={shown.mood} badge={shown.badge}>{shown.text}</Coach>

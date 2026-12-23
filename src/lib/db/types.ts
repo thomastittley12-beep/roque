@@ -70,7 +70,7 @@ export interface CardRow extends Row {
   /** Tout ce qui sert à l'affichage : coup joué, explication, ligne d'ouverture. */
   info: {
     played?: string; text?: string; gameId?: string; ply?: number; prev?: string; tags?: Tag[]; best?: string[];
-    course?: string; line?: string; depth?: number;
+    course?: string; line?: string; depth?: number; me?: Color;
   };
   srs: { due: number; stability: number; difficulty: number; reps: number; lapses: number; state: number; last?: number; steps: number };
 }

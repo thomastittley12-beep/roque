@@ -1,5 +1,5 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, FlipVertical2 } from 'lucide-react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type PointerEvent, type ReactNode } from 'react';
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Color, Ply } from '../lib/chess/core';
 import { showSan } from '../lib/chess/french';
 import { CLASSES, type Cls } from '../lib/review/classes';
@@ -78,7 +78,9 @@ export function Moves({ plies, first = 'white', number = 1, idx, onSelect, class
   return <ol className="moves" ref={box}>{rows}</ol>;
 }
 
-export function Nav({ idx, max, onSelect, onFlip, min = -1, children }: { idx: number; max: number; onSelect: (i: number) => void; onFlip?: () => void; min?: number; children?: ReactNode }) {
+interface Steps { idx: number; max: number; onSelect: (i: number) => void; min?: number }
+/** Flèches du clavier pour avancer et reculer. */
+function useArrows({ idx, max, min = -1, onSelect }: Steps) {
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -90,9 +92,28 @@ export function Nav({ idx, max, onSelect, onFlip, min = -1, children }: { idx: n
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, [idx, max, min, onSelect]);
+}
+
+/** Bouton d'une barre d'outils : icône et petit nom dessous. */
+export function Tool({ icon, label, main, ...rest }: { icon: ReactNode; label: string; main?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={`tool ${main ? 'main' : ''}`} {...rest}>{icon}<span>{label}</span></button>;
+}
+export function StepTools(p: Steps) {
+  useArrows(p);
+  const { idx, max, min = -1, onSelect } = p;
+  return (
+    <>
+      <Tool icon={<ChevronLeft size={25} strokeWidth={2.4} />} label="Précédent" disabled={idx <= min} onClick={() => onSelect(idx - 1)} />
+      <Tool icon={<ChevronRight size={25} strokeWidth={2.4} />} label="Suivant" disabled={idx >= max} onClick={() => onSelect(idx + 1)} />
+    </>
+  );
+}
+
+export function Nav({ children, ...p }: Steps & { children?: ReactNode }) {
+  useArrows(p);
+  const { idx, max, min = -1, onSelect } = p;
   return (
     <div className="nav">
-      {onFlip && <IconButton label="Tourner l'échiquier" onClick={onFlip}><FlipVertical2 size={21} /></IconButton>}
       <IconButton label="Début" disabled={idx <= min} onClick={() => onSelect(min)}><ChevronFirst size={24} /></IconButton>
       <IconButton label="Coup précédent" disabled={idx <= min} onClick={() => onSelect(idx - 1)}><ChevronLeft size={28} /></IconButton>
       <IconButton label="Coup suivant" disabled={idx >= max} onClick={() => onSelect(idx + 1)}><ChevronRight size={28} /></IconButton>

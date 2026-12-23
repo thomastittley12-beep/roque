@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Eye, FlipVertical2, Lightbulb, Play, RotateCcw, Search, Target, Undo2 } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, Lightbulb, Play, RotateCcw, Search, Star, Target, Undo2 } from 'lucide-react';
 import { Board, type Arrow } from '../components/Board';
 import { ClsIcon } from '../components/clsIcon';
-import { EvalBar, EvalPill, Graph, Moves, Nav, PlayerBar } from '../components/game';
+import { EvalBar, EvalPill, Graph, Moves, PlayerBar, StepTools, Tool } from '../components/game';
 import { Taken } from '../components/Taken';
 import { Button, Coach, Empty, Header, IconButton, Page, Progress } from '../components/ui';
 import { other, parseGame, playUci, plyColor, posFromFen, type Color, type ParsedGame, type Ply } from '../lib/chess/core';
@@ -242,7 +242,7 @@ function Walk({ game, parsed, review, me }: Data) {
     <div className="page">
       <Header title="Revue" onBack={() => go(`/partie/${game.id}`, true)} actions={<>
         <IconButton label="Analyser librement" onClick={() => go(`/analyse?fen=${encodeURIComponent(fen)}&cote=${side}`)}><Search size={21} /></IconButton>
-        <IconButton label="Tourner l'échiquier" onClick={() => setSide(other(side))}><FlipVertical2 size={21} /></IconButton>
+        <IconButton label="Tourner l'échiquier" onClick={() => setSide(other(side))}><ArrowUpDown size={21} /></IconButton>
       </>} />
       <div className="stage review">
         <div className="stage-main">
@@ -255,22 +255,24 @@ function Walk({ game, parsed, review, me }: Data) {
         <div className="stage-side">
           <Moves plies={plies} first={plyColor(startFen, 0)} number={posFromFen(startFen).fullmoves} idx={retry ? retry.i : branch ? branch.at : idx} onSelect={select} classes={review.moves.map((x) => x.cls)} />
           <div className="bottom">
-            <Nav {...nav} />
             {retry ? (
               <div className="btns">
                 {retry.status === 'non' && <Button kind="go" icon={<RotateCcw size={19} />} onClick={() => setRetry({ ...retry, status: 'joue', fen: fenAt(retry.i - 1), last: plies[retry.i - 1]?.uci, text: undefined, uci: undefined })}>Réessayer</Button>}
-                {retry.status === 'joue' && <Button icon={<Lightbulb size={19} />} onClick={() => setRetry({ ...retry, hint: Math.min(2, retry.hint + 1) })}>{retry.hint ? 'Montrer le coup' : 'Indice'}</Button>}
+                {retry.status === 'joue' && <Button icon={<Lightbulb size={19} />} disabled={retry.hint > 1} onClick={() => setRetry({ ...retry, hint: Math.min(2, retry.hint + 1) })}>{retry.hint ? 'Montrer le coup' : 'Indice'}</Button>}
                 {retry.status === 'ok'
                   ? <Button kind="go" icon={<ArrowRight size={19} />} onClick={() => (nextMoment === undefined ? go(`/partie/${game.id}`, true) : select(nextMoment))}>{nextMoment === undefined ? 'Retour au bilan' : 'Moment suivant'}</Button>
                   : <Button onClick={() => setRetry(undefined)}>Quitter</Button>}
               </div>
-            ) : branch ? (
-              <Button wide icon={<Undo2 size={19} />} onClick={() => setBranch(undefined)}>Revenir à la partie</Button>
             ) : (
-              <div className="btns">
-                {bad && mover === me && <Button icon={<RotateCcw size={19} />} onClick={startRetry}>Réessayer</Button>}
-                {m && bestUci && plies[idx].uci !== bestUci && <Button icon={<Eye size={19} />} onClick={showBest}>Meilleur</Button>}
-                <Button kind="go" icon={<ArrowRight size={19} />} onClick={() => (nextMoment === undefined ? go(`/partie/${game.id}`, true) : select(nextMoment))}>{nextMoment === undefined ? 'Bilan' : idx < 0 ? 'Premier moment clé' : 'Moment clé'}</Button>
+              <div className="tools">
+                {branch
+                  ? <Tool icon={<Undo2 size={22} />} label="La partie" onClick={() => setBranch(undefined)} />
+                  : <>
+                    {bad && mover === me && <Tool icon={<RotateCcw size={22} />} label="Réessayer" onClick={startRetry} />}
+                    {m && bestUci && plies[idx].uci !== bestUci && <Tool icon={<Star size={22} />} label="Meilleur" onClick={showBest} />}
+                  </>}
+                <StepTools {...nav} />
+                {!branch && <Tool main icon={<ArrowRight size={22} />} label={nextMoment === undefined ? 'Bilan' : 'Moment clé'} onClick={() => (nextMoment === undefined ? go(`/partie/${game.id}`, true) : select(nextMoment))} />}
               </div>
             )}
           </div>
