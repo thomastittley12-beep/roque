@@ -7,6 +7,7 @@ import './styles/pieces.css';
 import './styles/app.css';
 import { App } from './App';
 import { boot } from './lib/state';
+import { watchUpdates } from './lib/update';
 
 // Après une mise à jour, une page restée ouverte peut demander un fichier qui n'existe plus : on recharge une fois.
 window.addEventListener('vite:preloadError', () => {
@@ -17,4 +18,5 @@ window.addEventListener('vite:preloadError', () => {
 });
 
 void boot();
+watchUpdates();
 createRoot(document.getElementById('app')!).render(<StrictMode><App /></StrictMode>);
