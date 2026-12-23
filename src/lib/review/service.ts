@@ -1,18 +1,19 @@
 import { epdOfFen, parseGame, plyColor, type Color, type Ply } from '../chess/core';
 import { explainMove } from '../chess/explain';
-import { get, put, putMany } from '../db/local';
+import { all, get, put, putMany } from '../db/local';
 import type { CardRow, GameRow, GameSummary, Settings } from '../db/types';
 import { enginePool } from '../engine/stockfish';
 import { loadBook } from '../openings';
 import { newSrs } from '../srs';
-import { buildReview, contextFor, evaluateAll, phaseStats, type Review } from './analyze';
+import { REVIEW_VERSION, buildReview, contextFor, evaluateAll, phaseStats, rebuildReview, type Review } from './analyze';
 import type { Cls } from './classes';
-import { gameRatings } from './rating';
+import { gameRatings, knownRatings } from './rating';
 import { expected } from './score';
 
 export const NODES: Record<Settings['analysis'], number> = { rapide: 60_000, standard: 200_000, profonde: 800_000 };
 
-export function summarize(startFen: string, plies: Ply[], r: Review, me: Color | null, known: { white?: number; black?: number }): GameSummary {
+export function summarize(game: GameRow, startFen: string, plies: Ply[], r: Review): GameSummary {
+  const me: Color | null = game.me;
   const counts: GameSummary['counts'] = { white: {}, black: {} };
   const tags: GameSummary['tags'] = {};
   r.moves.forEach((m, i) => {
@@ -23,7 +24,7 @@ export function summarize(startFen: string, plies: Ply[], r: Review, me: Color |
   return {
     accuracy: r.accuracy, counts, tags, moves: plies.length,
     phases: { white: phaseStats(startFen, r, 'white'), black: phaseStats(startFen, r, 'black') },
-    rating: gameRatings(startFen, r, known),
+    rating: gameRatings(game, startFen, r, knownRatings(game)),
     opening: r.opening && { eco: r.opening.eco, name: r.opening.name },
   };
 }
@@ -65,9 +66,8 @@ export async function reviewGame(game: GameRow, o: ReviewOpts): Promise<{ game: 
     const evals = await evaluateAll([startFen, ...plies.map((p) => p.fen)], pool.engines, {
       nodes: NODES[o.preset], signal: o.signal, onProgress: (d, t) => o.onProgress?.(d / t),
     });
-    const known = { white: game.whiteElo, black: game.blackElo };
-    const review = buildReview({ startFen, plies, evals, opening: book, ratings: known });
-    const summary = summarize(startFen, plies, review, game.me, known);
+    const review = buildReview({ startFen, plies, evals, opening: book, ratings: knownRatings(game) });
+    const summary = summarize(game, startFen, plies, review);
     await put('reviews', { id: game.id, review });
     const saved = await put('games', { ...game, summary });
     const cards = mistakeCards(saved, startFen, plies, review);
@@ -78,4 +78,25 @@ export async function reviewGame(game: GameRow, o: ReviewOpts): Promise<{ game: 
   } finally {
     pool.dispose();
   }
+}
+
+/** Met à jour les analyses faites avec d'anciennes règles : étiquettes, précision et niveau, sans relancer le moteur. */
+export async function refreshReviews(): Promise<number> {
+  const old = (await all('reviews')).filter((r) => r.review.v !== REVIEW_VERSION);
+  const book = old.length ? await loadBook().catch(() => undefined) : undefined;
+  if (!book) return 0;
+  let n = 0;
+  for (const { id, review } of old) {
+    const game = await get('games', id);
+    if (!game) continue;
+    const { startFen, plies } = parseGame(game.pgn);
+    if (review.evals.length !== plies.length + 1) continue;
+    const next = rebuildReview(review, { startFen, plies, opening: book, ratings: knownRatings(game) });
+    await put('reviews', { id, review: next });
+    await put('games', { ...game, summary: summarize(game, startFen, plies, next) });
+    n++;
+    // On laisse respirer l'écran entre deux parties.
+    await new Promise((r) => setTimeout(r));
+  }
+  return n;
 }

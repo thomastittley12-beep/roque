@@ -67,7 +67,9 @@ export const BOTS: Bot[] = [
 ];
 export const botById = (id: string): Bot | undefined => BOTS.find((b) => b.id === id);
 
-/** Équivalence approximative avec le classement rapide de chess.com. */
-export const chesscomEq = (elo: number): number => Math.round(Math.max(100, elo <= 1500 ? (elo - 600) * 1.05 + 250 : elo - 305) / 50) * 50;
-/** L'inverse : le niveau de Maia qui correspond à un classement chess.com. */
-export const eloFrom = (cc: number): number => Math.max(600, Math.min(2600, Math.round((cc <= 1195 ? (cc - 250) / 1.05 + 600 : cc + 305) / 50) * 50));
+/** Équivalence approximative entre le blitz de Lichess (l'échelle de Maia) et le rapide de chess.com. */
+export const toChesscom = (elo: number): number => (elo <= 1500 ? (elo - 600) * 1.05 + 250 : elo - 305);
+export const fromChesscom = (cc: number): number => (cc <= 1195 ? (cc - 250) / 1.05 + 600 : cc + 305);
+/** Les mêmes, arrondies pour l'affichage et bornées aux niveaux de Maia. */
+export const chesscomEq = (elo: number): number => Math.round(Math.max(100, toChesscom(elo)) / 50) * 50;
+export const eloFrom = (cc: number): number => Math.max(600, Math.min(2600, Math.round(fromChesscom(cc) / 50) * 50));

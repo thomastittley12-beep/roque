@@ -1,6 +1,6 @@
 import { attacks } from 'chessops/attacks';
 import { Chess, after, legalMove, other, posFromFen, type Color } from '../chess/core';
-import { VALUE, exchange, hangingPieces } from '../chess/tactics';
+import { VALUE, allMoves, exchange, hangingPieces } from '../chess/tactics';
 import { WIN_K, expected, isMate, type Score } from './score';
 import type { Cls } from './classes';
 
@@ -17,6 +17,20 @@ export function ratingK(rating?: number): number {
   return WIN_K * f;
 }
 
+/**
+ * L'adversaire peut-il prendre sur `sq` sans que nous regagnions aussitôt l'équivalent, là ou ailleurs ?
+ * Sinon, ce n'est pas un sacrifice mais un échange ou une contre-attaque.
+ */
+function trulyLost(next: Chess, sq: number, gained: number): boolean {
+  const price = VALUE[next.board.getRole(sq)!] - gained;
+  return allMoves(next).some((m) => {
+    if (m.to !== sq || exchange(next, m) - gained < 2) return false;
+    const reply = after(next, m);
+    const back = Math.max(0, ...allMoves(reply).map((r) => exchange(reply, r)));
+    return price - (back >= 2 ? back : 0) >= 2;
+  });
+}
+
 /** Pièce réellement offerte : l'adversaire peut la prendre et garder l'avantage matériel. */
 export function isSacrifice(before: Chess, uci: string): boolean {
   const move = legalMove(before, uci);
@@ -31,7 +45,7 @@ export function isSacrifice(before: Chess, uci: string): boolean {
   if (!offered.length) return false;
   const already = hangingPieces(before, us);
   const worst = offered[0];
-  if (worst.gain - gained < 2) return false;
+  if (worst.gain - gained < 2 || !trulyLost(next, worst.sq, gained)) return false;
   if (worst.sq === move.to) return exchange(before, move) <= -2;
   // Pièce laissée en prise : seulement si elle pouvait être mise à l'abri.
   const was = already.find((h) => h.sq === worst.sq);
@@ -83,8 +97,9 @@ export function classify(i: ClassifyInput): Classified {
   const good = loss <= ((i.rating ?? 1500) < 1200 ? 0.03 : 0.02);
   if (good && second) {
     const winningAnyway = alt >= 0.97 || (isMate(second.score) && alt === 1);
-    if (!winningAnyway && e1 >= 0.45 && isSacrifice(posFromFen(i.fen), i.uci)) return { cls: 'brillant', loss };
     const gap = Math.max(e0, e1) - alt;
+    // Brillant : un vrai sacrifice, qui change quelque chose. Déjà gagnant sans lui, ou aussi bon sans lui, ce n'en est pas un.
+    if (alt < 0.8 && gap >= 0.05 && e1 >= 0.45 && isSacrifice(posFromFen(i.fen), i.uci)) return { cls: 'brillant', loss };
     const turns = (e1 >= 0.7 && alt < 0.6) || (e1 >= 0.42 && alt < 0.3) || gap >= 0.25;
     if (!winningAnyway && !obvious && gap >= 0.12 && turns && e1 >= 0.35 && !isEasyCapture(i.fen, i.uci)) return { cls: 'superbe', loss };
   }

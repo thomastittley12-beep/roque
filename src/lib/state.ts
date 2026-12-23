@@ -100,6 +100,7 @@ export async function boot(): Promise<void> {
   addEventListener('online', () => syncSoon(200));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); void syncNow(true); } else syncSoon(500); });
   void navigator.storage?.persist?.().catch(() => undefined);
+  setTimeout(() => void import('./review/service').then((m) => m.refreshReviews()).catch(() => undefined), 1500);
   try {
     const session = await currentSession();
     if (session) { useApp.setState({ session }); syncSoon(300); }

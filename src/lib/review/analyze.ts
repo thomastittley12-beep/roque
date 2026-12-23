@@ -3,7 +3,7 @@ import { explainMove, type Tag } from '../chess/explain';
 import { phaseOf, type Phase } from '../chess/tactics';
 import type { Uci } from '../engine/uci';
 import type { Book } from '../openings';
-import { gameAccuracy } from './accuracy';
+import { accuracyOf } from './accuracy';
 import { classify, type PosEval } from './classify';
 import type { Cls } from './classes';
 import { expected, type Score } from './score';
@@ -15,8 +15,11 @@ export interface ReviewedMove {
   tags?: Tag[];
 }
 
+/** À augmenter quand les étiquettes ou la précision changent : les anciennes analyses se mettent à jour seules. */
+export const REVIEW_VERSION = 2;
+
 export interface Review {
-  v: 1;
+  v: number;
   /** Évaluations de toutes les positions, départ compris. */
   evals: { s: Score; pv: string[]; s2?: Score; d: number }[];
   moves: ReviewedMove[];
@@ -70,6 +73,7 @@ export const capturedOn = (fen: string, uci: string): string | undefined => {
 export function buildReview({ startFen, plies, evals, opening: ref, ratings }: BuildInput): Review {
   const moves: ReviewedMove[] = [];
   const phases: Phase[] = [];
+  const lost: Record<Color, number[]> = { white: [], black: [] };
   let opening: Review['opening'];
   let book = !!ref;
   let prevLoss = 0;
@@ -95,17 +99,24 @@ export function buildReview({ startFen, plies, evals, opening: ref, ratings }: B
       m.tags = explainMove(contextFor(startFen, plies, evals.map(slim), i, r.cls, true)).tags;
     }
     moves.push(m);
+    const kept = book || evals[i].lines[0].pv[0] === ply.uci;
+    lost[color].push(kept ? 0 : expected(evals[i].lines[0].score, color) - expected(evals[i + 1].lines[0].score, color));
     prevLoss = r.loss;
     prevTo = ply.uci.slice(2, 4);
   });
   return {
-    v: 1,
+    v: REVIEW_VERSION,
     evals: evals.map(slim),
     moves,
     phases,
-    accuracy: gameAccuracy(evals.map((e) => e.lines[0].score), plyColor(startFen, 0)),
+    accuracy: { white: accuracyOf(lost.white), black: accuracyOf(lost.black) },
     opening,
   };
+}
+
+/** Refait l'analyse à partir des évaluations gardées, sans moteur. */
+export function rebuildReview(old: Review, input: Omit<BuildInput, 'evals'>): Review {
+  return buildReview({ ...input, evals: old.evals.map((e) => ({ lines: [{ score: e.s, pv: e.pv }, ...(e.s2 === undefined ? [] : [{ score: e.s2, pv: [] }])], depth: e.d })) });
 }
 
 const slim = (e: PosEval): Review['evals'][number] => ({

@@ -1,6 +1,7 @@
 import type { Tag } from './chess/explain';
 import type { AttemptRow, GameRow } from './db/types';
 import type { Cls } from './review/classes';
+import { onChesscom } from './review/rating';
 
 const DRAW = '1/2-1/2';
 export const pointsOf = (g: GameRow): number | undefined => (!g.me || g.result === '*' ? undefined : g.result === DRAW ? 0.5 : (g.result === '1-0') === (g.me === 'white') ? 1 : 0);
@@ -46,7 +47,7 @@ export function statsOf(all: GameRow[]): Stats {
   const acc = games.map((g) => ({ at: g.playedAt, value: g.summary!.accuracy[g.me!], id: g.id }));
   return {
     n: games.length, wins: pts.filter((p) => p === 1).length, draws: pts.filter((p) => p === 0.5).length, losses: pts.filter((p) => p === 0).length,
-    accuracy: acc, avg: mean(acc.map((a) => a.value)), level: mean(games.map((g) => g.summary!.rating[g.me!])), phases,
+    accuracy: acc, avg: mean(acc.map((a) => a.value)), level: mean(games.map((g) => onChesscom(g, g.summary!.rating[g.me!]))), phases,
     tags: [...tags].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n),
     classes: [...cls].map(([c, n]) => ({ cls: c, per: n / Math.max(1, games.length) })),
     colors: (['white', 'black'] as const).map((color) => {

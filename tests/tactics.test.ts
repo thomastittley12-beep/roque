@@ -3,7 +3,6 @@ import { INITIAL_FEN, legalMove, parseGame, pliesFromSans, posFromFen, after, uc
 import { captureGain, discoveries, exchange, forkTargets, hangingPieces, lines, mateInOne, matePattern, trappedPiece } from '../src/lib/chess/tactics';
 import { explainMove, ideas, pvOutcome } from '../src/lib/chess/explain';
 import { isSacrifice, classify } from '../src/lib/review/classify';
-import { gameAccuracy, moveAccuracy } from '../src/lib/review/accuracy';
 import { mateScore, showScore, winProb } from '../src/lib/review/score';
 import { showSan, speakSan } from '../src/lib/chess/french';
 
@@ -117,13 +116,9 @@ describe('étiquettes', () => {
 });
 
 describe('chiffres', () => {
-  it('formule de Lichess', () => {
+  it('chances de gain, formule de Lichess', () => {
     expect(winProb(0)).toBeCloseTo(0.5);
     expect(winProb(100)).toBeCloseTo(0.591, 2);
-    expect(moveAccuracy(60, 50)).toBeCloseTo(64.6, 0);
-    const acc = gameAccuracy([15, 20, 10, 25, 20, 30]);
-    expect(acc.white).toBeGreaterThan(90);
-    expect(acc.black).toBeGreaterThan(90);
   });
   it('mats', () => {
     expect(showScore(mateScore(3))).toBe('M3');
