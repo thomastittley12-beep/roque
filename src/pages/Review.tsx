@@ -280,13 +280,15 @@ function Walk({ game, parsed, review, me }: Data) {
               </div>
             ) : (
               <div className="tools">
-                {branch
-                  ? <Tool icon={<Undo2 size={22} />} label="La partie" onClick={() => setBranch(undefined)} />
-                  : <>
-                    {bad && mover === me && <Tool icon={<RotateCcw size={22} />} label="Réessayer" onClick={startRetry} />}
-                    {m && bestUci && plies[idx].uci !== bestUci && <Tool icon={<Star size={22} />} label="Meilleur" onClick={showBest} />}
-                  </>}
-                <Tool icon={<Swords size={22} />} label="Jouer" title="Jouer la position" disabled={over} onClick={startSpar} />
+                <div className="review-actions">
+                  {branch
+                    ? <Tool icon={<Undo2 size={22} />} label="La partie" onClick={() => setBranch(undefined)} />
+                    : <>
+                      {bad && mover === me && <Tool icon={<RotateCcw size={22} />} label="Réessayer" onClick={startRetry} />}
+                      {m && bestUci && plies[idx].uci !== bestUci && <Tool icon={<Star size={22} />} label="Meilleur" onClick={showBest} />}
+                    </>}
+                  <Tool icon={<Swords size={22} />} label="Jouer" title="Jouer la position" disabled={over} onClick={startSpar} />
+                </div>
                 <StepTools {...nav} />
                 {!branch && <Tool main icon={<ArrowRight size={22} />} label={nextMoment === undefined ? 'Bilan' : 'Moment clé'} onClick={() => (nextMoment === undefined ? go(`/partie/${game.id}`, true) : select(nextMoment))} />}
               </div>

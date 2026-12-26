@@ -164,21 +164,47 @@ cg-board square.faux { background: rgba(217, 58, 53, .6); }
 .graph .dot { stroke-width: 9; stroke-linecap: round; }
 
 /* Écrans d'échiquier */
-.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.stage.review { --rest: 372px; } .stage.game { --rest: 372px; } .stage.explorer { --rest: 318px; } .stage.analysis { --rest: 368px; } .stage.vision { --rest: 306px; } .stage.rush { --rest: 132px; } .stage.spar { --rest: 384px; } .stage.redo { --rest: 284px; } .stage.ami { --rest: 280px; }
-.stage-main { display: flex; flex-direction: column; width: 100%; align-items: center; --size: min(100vw, calc(100dvh - var(--rest, 226px) - var(--safe-t) - var(--safe-b))); }
-.stage-main > * { width: 100%; max-width: var(--size); } .stage-main > .coach, .stage-main > .race, .stage-main > .op-name { max-width: 640px; }
+/* La zone disponible exclut déjà l'en-tête et les marges de sécurité. */
+.stage {
+  flex: 1; min-height: 0; container-type: size; display: flex; flex-direction: column;
+  overflow-y: auto; padding-bottom: var(--safe-b);
+  --rest: 210px;
+}
+/* Même réserve en hauteur pour les joueurs, le coach et les commandes,
+   que la barre d'évaluation soit activée ou non. */
+.stage:is(.review, .analysis, .game) { --rest: 344px; }
+.stage.explorer { --rest: 260px; }
+.stage.vision { --rest: 270px; }
+.stage.rush { --rest: 66px; }
+.stage.redo { --rest: 232px; }
+.stage.ami { --rest: 230px; }
+.stage-main {
+  display: flex; flex: none; flex-direction: column; width: 100%; align-items: center;
+  --available: min(100cqw, max(160px, 100cqh - var(--rest)));
+  --size: var(--available);
+}
 /* Même arrondi que chessground, pour que la barre d'évaluation tombe juste au bord. */
-@supports (width: round(down, 9px, 8px)) { .stage-main { --size: round(down, min(100vw, calc(100dvh - var(--rest, 226px) - var(--safe-t) - var(--safe-b))), var(--step)); } }
-.stage-side { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px calc(10px + var(--safe-b)); width: 100%; max-width: 640px; margin-inline: auto; }
-.stage-main > .coach { padding: 2px 10px 8px 6px; min-height: 92px; flex: none; }
+@supports (width: round(down, 9px, 8px)) {
+  .stage-main { --size: round(down, var(--available), var(--step)); }
+}
+.stage-main > * { width: 100%; max-width: var(--size); }
+.stage-main > :is(.coach, .race, .op-name) { max-width: 640px; }
+.stage-side { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; width: 100%; max-width: 640px; margin-inline: auto; }
+.stage-main > .coach {
+  padding: 2px 10px 8px 6px; min-height: 92px; flex: none;
+  max-height: calc(100cqh - var(--size) - 106px);
+}
+.stage-main .bubble { max-height: 100%; overflow-y: auto; }
 /* Hauteur fixe : l'échiquier ne saute pas d'un commentaire à l'autre. */
-:is(.stage.review, .stage.game, .stage.analysis) .coach { height: 122px; } :is(.stage.review, .stage.game, .stage.analysis) .bubble { max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+.stage:is(.review, .game, .analysis) .coach { height: 122px; }
 :is(.stage.review, .stage.game, .stage.analysis) .bubble-text { font-size: 14.5px; line-height: 1.32; }
 .stage.spar .coach { height: 148px; }
 .stage-side > .bottom { margin-top: auto; display: grid; gap: 8px; }
 .scroll { overflow-y: auto; min-height: 0; }
 .tools { display: flex; gap: 6px; }
+/* Les actions contextuelles se partagent la première colonne, même dans une variante. */
+.review .tools { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px 21%; }
+.review-actions { display: flex; gap: 2px; }
 .tool { flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; height: 58px; border-radius: 11px; color: var(--ink2); font: 600 11.5px/1 var(--display); }
 .tool svg { height: 25px; } .tool:active:not(:disabled) { background: var(--tint); }
 .tool.main { flex-grow: 1.25; background: var(--go); color: #fff; box-shadow: inset 0 -4px 0 var(--go-edge); padding-bottom: 3px; }
@@ -197,7 +223,7 @@ cg-board square.faux { background: rgba(217, 58, 53, .6); }
 .mv[aria-current] { background: var(--bg4); }
 .mv.none { display: none; }
 .player { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 10px; }
-.player b { font: 600 15.5px/1.2 var(--display); }
+.player b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 15.5px/1.2 var(--display); }
 .stone { display: inline-block; vertical-align: -1px; width: 15px; height: 15px; border-radius: 4px; flex: none; background: #fffdf7; box-shadow: inset 0 0 0 1.5px #8d867b; } .stone.black { background: #2a2622; }
 .taken { flex: 1; min-width: 0; display: flex; align-items: center; color: var(--ink3); font-size: 13px; }
 .taken .piece { margin-right: -7px; } .taken piece.black { filter: drop-shadow(0 0 .6px #e4dccd) drop-shadow(0 0 .6px #e4dccd); } .taken em { font-style: normal; margin-left: 10px; font-weight: 600; }
@@ -333,7 +359,9 @@ h3 + .chips { margin-top: 8px; }
 .with-end { display: flex; align-items: center; } .with-end .row { min-width: 0; }
 .lead { font-size: 17.5px; line-height: 1.45; }
 .lesson .card p { color: var(--ink2); }
-.example { display: grid; gap: 8px; } .example .board { border-radius: 4px; }
+.lesson .content { container-type: size; }
+.content > .example { display: grid; gap: 8px; max-width: max(200px, 100cqh - 160px); }
+.example .board { border-radius: 4px; }
 .op-name { display: flex; align-items: center; gap: 9px; padding: 4px 12px 10px; min-height: 40px; } .op-name b { font: 700 17px/1.2 var(--display); min-width: 0; } .op-name small { margin-left: auto; white-space: nowrap; }
 .op .row { min-height: 46px; padding: 7px 12px; } .op-san { flex: none; min-width: 56px; font: 700 17px/1 var(--display); } .op p { padding: 16px; }
 .op .row-main { gap: 4px; } .op .more { color: var(--ink2); }
@@ -346,10 +374,10 @@ h3 + .chips { margin-top: 8px; }
 .target { font: 700 46px/1 var(--display); }
 .blind cg-board { background-image: none !important; background-color: var(--bg3) !important; }
 .btn.clair { background: var(--lt); color: #2a2622; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2); } .btn.fonce { background: var(--dk); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3); }
-.pvs { display: grid; background: var(--bg2); border-radius: 10px; overflow: hidden; flex: none; }
+.pvs { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--bg2); border-radius: 10px; overflow-y: auto; flex: 0 1 auto; min-height: 60px; }
 .pv { display: flex; align-items: center; gap: 8px; padding: 6px 9px; min-height: 36px; text-align: left; font: 500 14px/1.2 var(--text); color: var(--ink2); } .pv:disabled { opacity: 1; }
 .pv + .pv { border-top: 1px solid var(--line); } .pv > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .pv .pill { flex: none; min-width: 44px; text-align: center; }
-.tree { flex: 1; min-height: 40px; overflow-y: auto; line-height: 1.2; align-content: start; } .tree .no { font-size: 13px; } .tree .par { color: var(--ink3); padding: 0 2px; } .tree small { display: block; padding: 6px 8px; }
+.tree { flex: 1; min-height: 34px; overflow-y: auto; line-height: 1.2; align-content: start; } .tree .no { font-size: 13px; } .tree .par { color: var(--ink3); padding: 0 2px; } .tree small { display: block; padding: 6px 8px; }
 .tree .no, .moves .no { color: var(--ink3); }
 
 /* Graphiques */
@@ -387,24 +415,31 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: #fffdf7; color: #2a2622; padding: 11px 15px; border-radius: 11px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); animation: up .2s ease-out; }
 .toast.erreur { background: #b8433a; color: #fff; } .toast button { font-weight: 700; text-decoration: underline; }
 
-@media (max-height: 810px) and (max-width: 899px) { .stage.analysis { --rest: 376px; } .stage.analysis .pv:nth-child(3) { display: none; } }
+@media (orientation: portrait) {
+  .pv { min-height: 30px; padding-block: 3px; }
+}
 @media (max-height: 760px) and (max-width: 899px) {
   .top { min-height: 44px; padding-block: var(--safe-t) 0; }
+}
+@media (max-height: 760px) and (max-width: 899px), (orientation: portrait) and (min-aspect-ratio: 1/2) {
   :is(.stage.review, .stage.game, .stage.analysis) .coach { height: 96px; } .stage-main > .coach { min-height: 84px; }
   :is(.stage.review, .stage.game, .stage.analysis) .bubble { padding: 7px 11px; gap: 2px; } :is(.stage.review, .stage.game, .stage.analysis) .bubble-text { font-size: 14px; line-height: 1.28; } .bubble-head { font-size: 15px; }
   .stage.review .player, .stage.game .player { min-height: 29px; padding-block: 1px; } .player .clock { font-size: 16px; padding: 4px 8px; }
-  .stage.review, .stage.game { --rest: 314px; } .stage.spar { --rest: 326px; } .stage.spar .coach { height: 116px; } .try { min-height: 36px; } .stage.analysis { --rest: 338px; } .stage.analysis .nav .icon-btn { height: 42px; } .evalbar { height: 14px; } .evalbar b { line-height: 14px; font-size: 11px; }
-  .stage.ami { --rest: 264px; }
-  .stage-side { gap: 6px; padding-top: 6px; padding-bottom: calc(6px + var(--safe-b)); } .tool { height: 54px; }
+  .stage:is(.review, .analysis, .game) { --rest: 278px; } .stage.spar .coach { height: 116px; } .try { min-height: 36px; } .stage.analysis .nav .icon-btn { height: 42px; } .evalbar { height: 14px; } .evalbar b { line-height: 14px; font-size: 11px; }
+  .stage.ami { --rest: 218px; }
+  .stage-side { gap: 6px; padding-top: 6px; padding-bottom: 6px; } .tool { height: 54px; }
 }
 @media (max-height: 700px) { .welcome { gap: 10px; padding-block: calc(12px + var(--safe-t)) 10px; } .welcome > .mascot { width: 100px; } .welcome .form { margin-top: 0; } }
 @media (max-height: 600px) { .welcome { gap: 5px; padding-top: calc(4px + var(--safe-t)); } .welcome > .mascot { width: 66px; } .welcome h1 { font-size: 25px; } .welcome .form { gap: 9px; } }
-@media (max-width: 340px) { .tool { font-size: 10px; } .tool.arrow { flex-basis: 32px; } .tools { gap: 3px; } }
-/* Très petits écrans : l'échiquier d'abord. */
+@media (max-width: 360px) {
+  .tool { font-size: 10px; } .tool.arrow { flex-basis: 32px; } .tools { gap: 3px; }
+  .review .tools { grid-template-columns: minmax(0, 1fr) 36px 36px 20%; }
+}
 @media (max-height: 600px) and (max-width: 899px) {
-  :is(.stage.review, .stage.game, .stage.analysis) .coach { height: 80px; } :is(.stage.review, .stage.game) .moves, .stage.analysis .tree, .stage.analysis .pv:nth-child(2) { display: none; }
-  .stage.review, .stage.game { --rest: 258px; } .stage.analysis { --rest: 240px; } .stage.explorer { --rest: 278px; } .stage.vision { --rest: 302px; }
-  .stage { --rest: 250px; } .stage.spar { --rest: 262px; } .stage.spar .coach { height: 86px; } .stage-main > .coach .bubble-text { font-size: 14px; line-height: 1.28; }
+  :is(.stage.review, .stage.game, .stage.analysis) .coach { height: 84px; }
+  .stage:is(.review, .analysis, .game) { --rest: 264px; }
+  .stage.spar .coach { height: 100px; }
+  .stage-main > .coach .bubble-text { font-size: 14px; line-height: 1.28; }
 }
 @media (min-width: 900px) {
   .shell { flex-direction: row-reverse; }
@@ -412,13 +447,53 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
   .tabs a { flex-direction: row; gap: 12px; font-size: 17px; padding: 11px 12px; }
   .tabs a[aria-current] { background: var(--tint); }
   .tabs .brand { display: flex; }
-  .stage { flex-direction: row; justify-content: center; gap: 20px; padding: 6px 20px 20px; }
-  .stage-main { margin: 0; --size: min(660px, calc(100dvh - var(--rest-d, 190px)), calc(100vw - 600px)); flex: none; width: var(--size); }
-  .stage.review, .stage.game { --rest-d: 300px; } .stage.spar { --rest-d: 256px; } .stage.analysis { --rest-d: 220px; } .stage.vision { --rest-d: 200px; }
-  .stage-side { margin: 0; flex: 0 1 360px; padding: 0; }
-  .moves { flex-direction: column; overflow: hidden auto; flex: 1; padding: 6px; min-height: 120px; scrollbar-width: thin; }
-  .moves li { display: grid; grid-template-columns: 38px 1fr 1fr; }
   .toasts { bottom: 24px; }
   dialog.sheet { margin: auto; border-radius: 18px; }
+}
+
+/* En paysage, le plateau occupe toute la hauteur. Les informations et commandes
+   ont leur propre colonne, indépendante de la position et du nombre de coups. */
+@media (min-width: 560px) and (orientation: landscape) {
+  .stage {
+    --panel: clamp(320px, 26vw, 520px);
+    --gap: clamp(8px, 1.5vw, 24px);
+    display: grid; grid-template-columns: max-content minmax(0, var(--panel));
+    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+    justify-content: center; column-gap: var(--gap);
+    padding: 0 max(var(--gap), env(safe-area-inset-right)) max(10px, var(--safe-b)) max(var(--gap), env(safe-area-inset-left));
+  }
+  .stage-main {
+    display: contents;
+    --available: min(100cqh, 100cqw - var(--gap) - var(--panel));
+  }
+  .stage-main > * { grid-column: 2; min-width: 0; max-width: none; }
+  .stage-main > :is(.board, :has(> .board)) {
+    grid-area: 1 / 1 / -1 / 2; align-self: center; width: var(--size);
+  }
+  .stage-side, .stage > .trail {
+    grid-area: 5 / 2; min-width: 0; overflow-y: auto; margin: 0; padding: 8px 0 0;
+  }
+  .stage > .trail { align-content: start; }
+  .stage-main > .coach { padding-inline: 0; align-items: flex-start; height: auto; min-height: 0; max-height: 40cqh; }
+  .stage-main .bubble::before { top: 14px; bottom: auto; }
+  .stage-main > .player { padding-inline: 0; }
+  .moves { flex-direction: column; overflow: hidden auto; flex: 1; padding: 6px; min-height: 44px; scrollbar-width: thin; }
+  .moves li { display: grid; grid-template-columns: 38px 1fr 1fr; }
+  .content > .example {
+    --panel: clamp(260px, 30vw, 360px);
+    max-width: calc(100cqh + var(--panel) + 8px);
+    grid-template-columns: minmax(0, 1fr) var(--panel); grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .example .board { grid-area: 1 / 1 / -1 / 2; }
+  .example .btns { align-self: end; }
+}
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 500px) {
+  .stage { --panel: clamp(268px, 46vw, 340px); }
+  .stage-main > .coach { max-height: 30cqh; }
+  .stage .player { min-height: 26px; padding-block: 0; }
+  .stage .player .clock { font-size: 15px; padding: 3px 6px; }
+  .review .tools { grid-template-columns: minmax(0, 1fr) 36px 36px 20%; gap: 3px; }
+  .tool { height: 44px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
