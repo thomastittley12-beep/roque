@@ -130,28 +130,37 @@ export async function fetchLichess(user: string, o: { max?: number; since?: numb
   return (await r.text()).split('\n').filter(Boolean).flatMap((l) => fromLichess(JSON.parse(l) as LichessGame, user) ?? []);
 }
 
-/** Parties collées ou lues dans un fichier PGN. `names` sert à te reconnaître. */
+/** Coupe un texte, sans casser un caractère en deux. */
+const clip = (s: string, max: number): string => [...s].slice(0, max).join('');
+
+/**
+ * Parties collées ou lues dans un fichier PGN. `names` sert à te reconnaître.
+ * Tout est ramené aux tailles que le compte accepte : une seule partie refusée bloquerait l'envoi de toutes les autres.
+ */
 export function fromPgn(text: string, names: string[] = []): { games: NewGame[]; errors: number } {
   const games: NewGame[] = [];
   let errors = 0;
-  const blocks = text.replace(/\r/g, '').split(/\n\s*\n(?=\s*\[Event )/).map((b) => b.trim()).filter(Boolean);
+  // La base refuse un caractère nul ou un demi-caractère (\p{Cs}).
+  // Une seule ligne vide est cherchée à la fois : avec « \s* », quelques milliers de lignes vides figeaient l'app.
+  const blocks = text.replace(/[\r\0\p{Cs}]/gu, '').split(/\n[ \t]*\n(?=[ \t]*\[Event )/).map((b) => b.trim()).filter(Boolean);
   for (const b of blocks) {
     try {
-      const g = parseGame(b);
-      if (!g.plies.length) { errors++; continue; }
+      const g = b.length <= 60_000 ? parseGame(b) : undefined;
+      if (!g?.plies.length) { errors++; continue; }
       const h = g.headers;
-      const elo = (k: string) => { const n = Number(h[k]); return n > 0 ? n : undefined; };
-      const white = h.White && h.White !== '?' ? h.White! : 'Blancs';
-      const black = h.Black && h.Black !== '?' ? h.Black! : 'Noirs';
+      const elo = (k: string) => { const n = Number(h[k]); return Number.isInteger(n) && n > 0 && n < 10_000 ? n : undefined; };
+      const white = clip(h.White && h.White !== '?' ? h.White : 'Blancs', 80);
+      const black = clip(h.Black && h.Black !== '?' ? h.Black : 'Noirs', 80);
+      const link = h.Link ?? h.Site ?? '';
       const mine = names.map(fold).filter(Boolean);
       const date = (h.UTCDate ?? h.Date ?? '').replace(/\./g, '-');
       const at = Date.parse(`${date}T${h.UTCTime ?? '12:00:00'}Z`);
       games.push({
         id: `pgn-${hashEpd(`${white}|${black}|${date}|${g.plies.map((p) => p.uci).join(' ')}`)}`,
-        source: 'pgn', url: /^https:\/\//.test(h.Link ?? h.Site ?? '') ? h.Link ?? h.Site : undefined,
+        source: 'pgn', url: /^https:\/\//.test(link) && link.length <= 300 ? link : undefined,
         pgn: b, white, black, whiteElo: elo('WhiteElo'), blackElo: elo('BlackElo'), result: result(h.Result),
         me: mine.includes(fold(white)) ? 'white' : mine.includes(fold(black)) ? 'black' : null,
-        playedAt: Number.isFinite(at) ? at : Date.now(), timeControl: h.TimeControl,
+        playedAt: Number.isFinite(at) ? at : Date.now(), timeControl: h.TimeControl && clip(h.TimeControl, 40),
       });
     } catch {
       errors++;

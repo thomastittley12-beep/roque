@@ -29,9 +29,11 @@ export function posFromFen(fen: string): Chess {
   return Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
 }
 
-export function isValidFen(fen: string): boolean {
+/** Position écrite sous sa forme habituelle, ou undefined si elle est impossible. Le texte reçu, lui, ne va jamais plus loin. */
+export function cleanFen(fen: string): string | undefined {
   const s = parseFen(fen.trim());
-  return s.isOk && Chess.fromSetup(s.value).isOk;
+  const pos = s.isOk ? Chess.fromSetup(s.value) : undefined;
+  return pos?.isOk ? fenOf(pos.value) : undefined;
 }
 
 export const fenOf = (pos: Chess): string => makeFen(pos.toSetup());

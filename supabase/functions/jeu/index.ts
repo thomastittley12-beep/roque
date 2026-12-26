@@ -69,7 +69,9 @@ async function creer(moi: string, ami: string, blanc: string, o: { hasard: boole
   for (const p of entre) await modifier(p.id, moi, (x) => (x.statut === 'defi' ? annuler(x, moi, Date.now()) : {}));
   const nom = (qui: string) => (qui === lien.a ? lien.a_nom : lien.b_nom);
   const noir = blanc === moi ? ami : moi;
-  return sur(await admin.from('parties').insert({ blanc, noir, blanc_nom: nom(blanc), noir_nom: nom(noir), par: moi, ...o }).select('*').single());
+  const cree = await admin.from('parties').insert({ blanc, noir, blanc_nom: nom(blanc), noir_nom: nom(noir), par: moi, ...o }).select('*').single();
+  if (cree.error?.code === 'P0002') throw new Refus('trop-vite');
+  return sur(cree);
 }
 
 function defier(moi: string, c: Corps): Promise<Partie> {
@@ -125,8 +127,8 @@ async function demander(moi: string, c: Corps): Promise<Amitie> {
   if (l?.statut === 'attente') return l.par === moi ? l : majAmitie(l, { statut: 'amis' });
   // Un refus tient au moins un jour.
   if (l && l.par !== moi && Date.now() - Date.parse(l.maj_a) < 86_400_000) throw new Refus('plus-tard');
-  const { count } = await admin.from('amities').select('a', { count: 'exact', head: true }).neq('statut', 'fin').or(`a.eq.${moi},b.eq.${moi}`);
-  if ((count ?? 0) >= 100) throw new Refus('trop');
+  const deja = await admin.from('amities').select('a', { count: 'exact', head: true }).neq('statut', 'fin').or(`a.eq.${moi},b.eq.${moi}`);
+  if (deja.error || (deja.count ?? 100) >= 100) throw new Refus('trop');
   const je = sur(await admin.from('accounts').select('nom').eq('user_id', moi).maybeSingle());
   if (!je) throw new Refus('session');
   const [a, b] = duo(moi, lui.user_id);
@@ -154,7 +156,7 @@ async function retirer(moi: string, c: Corps): Promise<Amitie> {
 async function agir(moi: string, c: Corps, t: number): Promise<Reponse> {
   const partie = async (geste: (p: Partie) => Partial<Partie>): Promise<Reponse> => ({ partie: await modifier(uuid(c.id), moi, geste) });
   switch (c.action) {
-    case 'jouer': return partie((p) => jouer(p, moi, entier(c.n, 0, 2000), String(c.uci), t));
+    case 'jouer': return partie((p) => jouer(p, moi, entier(c.n, 0, 2000), typeof c.uci === 'string' ? c.uci : '', t));
     case 'temps': return partie((p) => temps(p, moi, t));
     case 'lire': return partie(() => ({}));
     case 'defier': return { partie: await defier(moi, c) };

@@ -188,6 +188,8 @@ function FriendSheet({ friend: f, onClose }: { friend: Friend; onClose: () => vo
 
 /** Arrivée par le lien d'un ami. */
 export function AddFriend({ pseudo }: { pseudo: string }) {
+  // Le pseudo vient de l'adresse : sans ce contrôle, un lien piégé afficherait n'importe quel message au nom de Roque.
+  if (!/^[a-zA-Z0-9_-]{3,20}$/.test(pseudo)) return <Page title="Invitation" parent="/amis"><Empty title="Ce lien n’est pas valide">Demande à ton ami de te l’envoyer à nouveau.</Empty></Page>;
   return <Gate title={`Jouer contre ${pseudo}`} intro={<>{pseudo} t’invite à jouer aux échecs. Crée ton compte, c’est gratuit et sans courriel, et vous pourrez vous défier.</>}>{(me) => <Invited me={me} pseudo={pseudo} />}</Gate>;
 }
 function Invited({ me, pseudo }: { me: string; pseudo: string }) {

@@ -5,7 +5,7 @@ import { espaces } from '../scripts/espaces';
 import { COURSES } from '../src/data/courses';
 import { ENDGAMES } from '../src/data/endgames';
 import { LESSONS } from '../src/data/lessons';
-import { INITIAL_FEN, epdOfFen, legalMove, pliesFromSans, posFromFen } from '../src/lib/chess/core';
+import { INITIAL_FEN, cleanFen, epdOfFen, legalMove, pliesFromSans, posFromFen } from '../src/lib/chess/core';
 import { inShort, withoutAnswer } from '../src/lib/chess/explain';
 import { addLine, addMove, cut, promote, rootOf, tokens, toPgn } from '../src/lib/chess/tree';
 import { BOTS, chesscomEq, eloFrom } from '../src/lib/coach/bots';
@@ -15,6 +15,7 @@ import { plural, streak, until } from '../src/lib/format';
 import { fromChesscom, fromLichess, fromPgn } from '../src/lib/import/games';
 import { courseLines } from '../src/lib/lines';
 import { parseBook } from '../src/lib/openings';
+import { listOf } from '../src/lib/router';
 import { simulate } from '../src/lib/puzzles/battle';
 import { glickoPeriod, ratePuzzle } from '../src/lib/puzzles/glicko';
 import { start, step, userMoves, type Puzzle } from '../src/lib/puzzles/puzzle';
@@ -99,6 +100,34 @@ describe('import de parties', () => {
     expect(r.games[0].id).not.toBe(r.games[1].id);
     expect(fromPgn(one('Moi')).games[0].id).toBe(r.games[0].id);
     expect(fromPgn('1. e4 e5 2. Nf3').games).toHaveLength(1);
+  });
+});
+
+describe('fichiers piégés', () => {
+  it('ramène un PGN aux tailles que le compte accepte', () => {
+    const long = 'é'.repeat(5000);
+    const { games, errors } = fromPgn(`[Event "a"]\n[White "${long}"]\n[Black "a\0\ud800b🙂"]\n[WhiteElo "1e400"]\n[BlackElo "1500.5"]\n[Link "https://x/${long}"]\n[TimeControl "${long}"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n[Event "b"]\n[WhiteElo "1500"]\n[Link "javascript:alert(1)"]\n\n1. e4 {${'x'.repeat(61_000)}} *\n\n[Event "c"]\n[WhiteElo "1500"]\n[Link "javascript:alert(1)"]\n\n1. d4 *`);
+    expect(errors).toBe(1);
+    expect(games).toHaveLength(2);
+    expect(games[0]).toMatchObject({ white: 'é'.repeat(80), black: 'ab🙂', whiteElo: undefined, blackElo: undefined, url: undefined, timeControl: 'é'.repeat(40) });
+    expect(games[1]).toMatchObject({ whiteElo: 1500, url: undefined });
+    expect(games.every((g) => g.pgn.length <= 60_000 && !/[\0\p{Cs}]/u.test(g.pgn))).toBe(true);
+  });
+  it('ne transmet jamais au moteur le texte d’une position reçue par lien', () => {
+    const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    for (const s of [e4, `  ${e4}\n`, e4.replaceAll(' ', '\n'), e4.replaceAll(' ', '_')]) expect(cleanFen(s) ?? e4, JSON.stringify(s)).toBe(e4);
+    for (const s of ['', 'x', `${e4}\nquit`, `${e4} moves e7e5`, '8/8/8/8/8/8/8/8 w - - 0 1', e4.replace('K', 'Q')]) expect(cleanFen(s), JSON.stringify(s)).toBeUndefined();
+  });
+  it('un PGN rempli de lignes vides ne fige pas l’app', () => {
+    const t = performance.now();
+    const { games } = fromPgn(`[Event "a"]\n\n1. e4 *${'\n'.repeat(50_000)}[Event "b"]\n\n1. d4 *${' \n'.repeat(25_000)}fin`);
+    expect(games.map((g) => g.pgn.slice(0, 11))).toEqual(['[Event "a"]', '[Event "b"]']);
+    expect(performance.now() - t).toBeLessThan(1000);
+  });
+  it('un lien démesuré est coupé au lieu de figer l’app', () => {
+    const lien = (q: string) => listOf(new URLSearchParams(q), 'coups');
+    expect(lien(`coups=${'g1f3,g8f6,f3g1,f6g8,'.repeat(50_000)}`)).toHaveLength(600);
+    expect([lien('coups=e2e4,,e7e5'), lien('coups='), lien('cote=black')]).toEqual([['e2e4', 'e7e5'], [], []]);
   });
 });
 

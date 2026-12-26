@@ -81,6 +81,8 @@ export async function remove(t: Table, id: string): Promise<void> {
 }
 
 export const dirtyRows = async (t: Table): Promise<Tables[Table][]> => (await db()).getAllFromIndex(t, 'dirty', 1);
+/** Nombre de lignes que le compte n'a pas encore reçues. */
+export const unsent = async (): Promise<number> => (await Promise.all(TABLES.map(dirtyRows))).reduce((n, r) => n + r.length, 0);
 
 /** Applique des lignes venues du compte ; la plus récente gagne. */
 export async function applyRemote(t: Table, rows: Tables[Table][]): Promise<number> {
@@ -111,10 +113,13 @@ export async function markClean(t: Table, sent: { id: string; updatedAt: number 
 export const kvGet = async <T,>(k: string): Promise<T | undefined> => (await db()).get('kv', k);
 export const kvSet = async (k: string, v: unknown): Promise<void> => { await (await db()).put('kv', v, k); };
 
+export const kvKeys = async (): Promise<string[]> => (await (await db()).getAllKeys('kv')) as string[];
+
+/** Efface tout d'un seul bloc : une coupure ne peut pas laisser la moitié des données d'un compte. */
 export async function wipe(): Promise<void> {
-  const d = await db();
-  await Promise.all([...TABLES, 'kv'].map((t) => d.clear(t)));
-  TABLES.forEach(emit);
+  const stores = [...TABLES, 'kv'];
+  const tx = (await db()).transaction(stores, 'readwrite');
+  await Promise.all([...stores.map((t) => tx.objectStore(t).clear()), tx.done]);
 }
 
 /** Marque tout comme à envoyer : utile au premier branchement d'un compte. */

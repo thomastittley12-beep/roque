@@ -55,7 +55,7 @@ export async function nearRating(rating: number, seen: Set<string>, rnd = Math.r
 /** Problèmes d'un ou plusieurs thèmes, dans une fourchette de niveau. */
 export async function byThemes(themes: string[], min: number, max: number, seen: Set<string>): Promise<Puzzle[]> {
   const idx = await puzzleIndex();
-  const files = await Promise.all(themes.filter((t) => idx.theme[t]).map((t) => load<Packed[]>(`t-${t}.json`)));
+  const files = await Promise.all(themes.filter((t) => Object.hasOwn(idx.theme, t)).map((t) => load<Packed[]>(`t-${t}.json`)));
   const uniq = new Map<string, Puzzle>();
   files.flat().forEach((p) => { if (p[3] >= min && p[3] < max) uniq.set(p[0], unpack(idx, p)); });
   const list = [...uniq.values()];

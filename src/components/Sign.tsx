@@ -1,9 +1,18 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { signIn, signUp } from '../lib/db/account';
-import { joinAccount, toast } from '../lib/state';
+import { signIn, signOut, signUp } from '../lib/db/account';
+import { unsent } from '../lib/db/local';
+import { plural } from '../lib/format';
+import { dataOwner, joinAccount, toast } from '../lib/state';
 import { Button, Segmented } from './ui';
 
 export type SignMode = 'creer' | 'entrer';
+
+/** Les données d'un compte ne passent jamais dans un autre : on demande avant de les effacer d'ici. */
+async function replaceOther(): Promise<boolean> {
+  const n = await unsent();
+  return confirm(`Cet appareil garde les données d’un autre compte. Elles en seront effacées pour ouvrir celui-ci. ${n ? `${plural(n, 'élément n’a jamais été envoyé et serait perdu', 'éléments n’ont jamais été envoyés et seraient perdus')}. ` : ''}Continuer ?`);
+}
+
 /** Créer un compte ou s'y connecter. */
 export function Sign({ start = 'creer', cta = 'Créer mon compte', onDone, children }: { start?: SignMode; cta?: string; onDone?: (mode: SignMode) => void; children?: ReactNode }) {
   const [mode, setMode] = useState(start);
@@ -18,7 +27,10 @@ export function Sign({ start = 'creer', cta = 'Créer mon compte', onDone, child
     if (password.length < 8) { setError('Choisis un mot de passe d’au moins 8 caractères.'); return; }
     setBusy(true); setError(undefined);
     try {
+      const owner = await dataOwner();
+      if (mode === 'creer' && owner && !await replaceOther()) { setBusy(false); return; }
       const s = await (mode === 'creer' ? signUp : signIn)(pseudo, password);
+      if (mode === 'entrer' && owner && owner !== s.userId && !await replaceOther()) { await signOut(); setBusy(false); return; }
       await joinAccount(s, mode === 'creer', pseudo.trim());
       toast(mode === 'creer' ? 'Compte créé' : 'Te revoilà !', 'ok');
       onDone?.(mode);

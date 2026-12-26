@@ -126,9 +126,9 @@ interface Retry { i: number; status: 'joue' | 'attend' | 'ok' | 'non'; text?: st
 
 function Walk({ game, parsed, review, me }: Data) {
   const { startFen, plies } = parsed;
-  const asked = new URLSearchParams(location.hash.split('?')[1]).get('c');
+  const asked = Number(new URLSearchParams(location.hash.split('?')[1]).get('c') ?? -1);
   const moments = useMemo(() => keyMoments(startFen, review), [review]);
-  const [idx, setIdx] = useState(() => (asked !== null ? Math.max(-1, Math.min(plies.length - 1, Number(asked))) : -1));
+  const [idx, setIdx] = useState(() => (Number.isInteger(asked) ? Math.max(-1, Math.min(plies.length - 1, asked)) : -1));
   const [side, setSide] = useState<Color>(me);
   const [branch, setBranch] = useState<Branch>();
   const [retry, setRetry] = useState<Retry>();

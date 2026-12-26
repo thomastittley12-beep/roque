@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 npm run build
+# Aucun fichier caché en ligne : macOS en sème dans les dossiers, avec la liste de leur contenu.
+find dist -name '.*' -type f -delete
 touch dist/.nojekyll
 rev=$(git rev-parse --short HEAD)
 git fetch -q origin gh-pages

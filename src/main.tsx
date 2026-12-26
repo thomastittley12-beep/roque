@@ -17,6 +17,10 @@ window.addEventListener('vite:preloadError', () => {
   location.reload();
 });
 
-void boot();
-watchUpdates();
-createRoot(document.getElementById('app')!).render(<StrictMode><App /></StrictMode>);
+// Dans la page d'un autre site, tes clics pourraient être détournés, et GitHub Pages n'accepte pas d'en-tête qui l'interdit : l'app ne s'y ouvre pas.
+const framed = window.top !== window.self;
+if (!framed) {
+  void boot();
+  watchUpdates();
+}
+createRoot(document.getElementById('app')!).render(<StrictMode>{framed ? <a href={location.href} target="_blank" rel="noreferrer">Ouvrir Roque</a> : <App />}</StrictMode>);

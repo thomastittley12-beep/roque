@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { setNotation } from './chess/french';
 import { SETTINGS, newProfile } from './db/defaults';
-import { onClosed, reopen, storedSession, supabase, type Session } from './db/account';
-import { age, get, onChange, put, touchAll } from './db/local';
+import { onClosed, reopen, signOut, storedSession, supabase, type Session } from './db/account';
+import { age, get, kvGet, kvKeys, kvSet, onChange, put, touchAll, wipe } from './db/local';
 import type { ProfileRow, Settings } from './db/types';
 
 export type SyncStatus = 'local' | 'envoi' | 'ok' | 'attente' | 'erreur';
@@ -77,7 +77,7 @@ export function syncNow(sendOnly = false): Promise<void> {
       await reopen();
       const [sb, remote] = await Promise.all([supabase(), import('./db/remote')]);
       if (!sendOnly) await remote.pull(sb, session.userId);
-      await remote.push(sb);
+      await remote.push(sb, session.userId);
       useApp.setState({ sync: { status: 'ok', at: Date.now() } });
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e);
@@ -94,9 +94,54 @@ export function syncSoon(ms = 2500): void {
   timer = setTimeout(() => void syncNow(), ms);
 }
 
+/* À qui sont les données de cet appareil. Une session fermée ne les efface pas : sans ce nom, elles partiraient vers le compte suivant. */
+const OWNER = 'proprietaire';
+const FRESH = 'repartir';
+/** Compte pour qui l'appareil repart de zéro ; aucun après une déconnexion. */
+interface Fresh { userId?: string; pseudo?: string; isNew?: boolean }
+
+export async function dataOwner(): Promise<string | undefined> {
+  // Avant que ce nom soit noté, seuls les repères de synchro disaient quel compte était passé ici.
+  return (await kvGet<string>(OWNER)) ?? (await kvKeys()).find((k) => k.startsWith('curseur:'))?.split(':')[1];
+}
+/** Le compte n'existe plus : ce qui reste ici peut rejoindre n'importe quel autre. */
+export const freeData = (): Promise<void> => kvSet(OWNER, '');
+
+/** Vide l'appareil, au prochain démarrage : d'ici là, une analyse en cours pourrait y réécrire une partie de l'ancien compte. */
+export async function startOver(next: Fresh = {}): Promise<never> {
+  const noted = kvSet(FRESH, next);
+  if (!next.userId) { await signOut(); location.hash = '/'; }
+  await noted;
+  location.reload();
+  return new Promise<never>(() => undefined);
+}
+
 export async function boot(): Promise<void> {
+  let session = storedSession();
+  // Un autre onglet vient de vider l'appareil : celui-ci garderait l'ancien compte en mémoire.
+  const tabs = new BroadcastChannel('roque');
+  tabs.onmessage = () => location.reload();
+  const fresh = await kvGet<Fresh>(FRESH);
+  if (fresh) {
+    // L'app s'est fermée en pleine déconnexion : on la termine d'abord, sinon le compte se rouvrirait.
+    if (session && session.userId !== fresh.userId) { await signOut(); session = undefined; }
+    await wipe();
+    tabs.postMessage(0);
+    if (session) {
+      await put('profile', { ...newProfile(), pseudo: fresh.pseudo, onboarded: !fresh.isNew });
+      // Un compte existant a déjà son profil : il remplacera celui-ci dès la première synchro.
+      if (!fresh.isNew) await age('profile', 'me');
+    }
+  }
+  const owner = await kvGet<string>(OWNER);
+  if (session && !owner) await kvSet(OWNER, session.userId);
+  else if (session && session.userId !== owner) {
+    // Changement de compte jamais confirmé : les données d'ici sont encore à quelqu'un d'autre, elles ne partent pas.
+    session = undefined;
+    void signOut();
+  }
   const profile = await readProfile();
-  useApp.setState({ profile, session: storedSession(), ready: true });
+  useApp.setState({ profile, session, ready: true });
   applySettings(profile.settings);
   onChange((t) => {
     if (t === 'profile') void readProfile().then((p) => { if (p.updatedAt > useApp.getState().profile.updatedAt) { useApp.setState({ profile: p }); applySettings(p.settings); } });
@@ -116,8 +161,11 @@ export async function boot(): Promise<void> {
   syncSoon(300);
 }
 
-/** Branche un compte sur cet appareil : ce qui s'y trouve déjà part vers le compte. */
+/** Branche un compte sur cet appareil : ce qui s'y trouve déjà part vers le compte, sauf si c'est à quelqu'un d'autre. */
 export async function joinAccount(session: Session, isNew: boolean, pseudo: string): Promise<void> {
+  const owner = await dataOwner();
+  if (owner && owner !== session.userId) return startOver({ userId: session.userId, pseudo, isNew });
+  await kvSet(OWNER, session.userId);
   const before = useApp.getState().profile;
   await touchAll();
   if (isNew) await useApp.getState().update({ pseudo });
@@ -130,6 +178,8 @@ export async function joinAccount(session: Session, isNew: boolean, pseudo: stri
   await syncNow();
   if (isNew) return;
   const p = useApp.getState().profile;
+  // Le compte n'a pas répondu : enregistrer ce profil-ci, daté de maintenant, effacerait le sien.
+  if (useApp.getState().sync.status !== 'ok') { useApp.setState({ profile: { ...p, onboarded: true } }); return; }
   const patch = { chesscom: p.chesscom ?? before.chesscom, lichess: p.lichess ?? before.lichess, pseudo: p.pseudo ?? pseudo, onboarded: true };
   if ((Object.keys(patch) as (keyof typeof patch)[]).some((k) => p[k] !== patch[k])) await useApp.getState().update(patch);
 }

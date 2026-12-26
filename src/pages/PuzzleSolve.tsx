@@ -14,7 +14,7 @@ import { expectedMove, start, userMoves } from '../lib/puzzles/puzzle';
 import { getQueue } from '../lib/puzzles/queue';
 import { recordPlain, recordRated, seenPuzzles } from '../lib/puzzles/record';
 import { THEMES, mainThemes, themeLabel } from '../lib/puzzles/themes';
-import { go } from '../lib/router';
+import { go, listOf } from '../lib/router';
 import { play } from '../lib/sound';
 import { useApp } from '../lib/state';
 
@@ -22,6 +22,7 @@ type Phase = { k: 'joue' } | { k: 'juste'; delta?: number; bonus?: number } | { 
 const TITLES: Record<string, string> = { classe: 'Problèmes classés', jour: 'Problème du jour', perso: 'À la carte', revoir: 'À revoir' };
 
 export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchParams }) {
+  const title = Object.hasOwn(TITLES, mode) ? TITLES[mode] : 'Problème';
   const rating = useApp((s) => Math.round(s.profile.puzzle.rating));
   const [puzzle, setPuzzle] = useState<Puzzle>();
   const [error, setError] = useState<string>();
@@ -48,7 +49,7 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
       if (mode === 'jour') p = await dailyPuzzle(useApp.getState().profile.puzzle.rating);
       else if (mode === 'classe') p = await nearRating(useApp.getState().profile.puzzle.rating, seen);
       else {
-        list.current ??= mode === 'revoir' ? getQueue() : await byThemes((query.get('themes') ?? '').split(','), Number(query.get('min') ?? 0), Number(query.get('max') ?? 9999), seen);
+        list.current ??= mode === 'revoir' ? getQueue() : await byThemes(listOf(query, 'themes'), Number(query.get('min') ?? 0), Number(query.get('max') ?? 9999), seen);
         p = list.current[at.current++];
         if (!p) { setError(at.current > 1 ? 'fini' : mode === 'revoir' ? 'fini' : 'vide'); setPuzzle(undefined); return; }
       }
@@ -100,7 +101,7 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
   if (error) {
     const done = error === 'fini' || error === 'vide';
     return (
-      <div className="page"><Header title={TITLES[mode] ?? 'Problème'} parent="/puzzles" />
+      <div className="page"><Header title={title} parent="/puzzles" />
         <Empty mood={error === 'fini' ? 'fier' : 'inquiet'} title={error === 'fini' ? 'Tu as tout fait !' : error === 'vide' ? 'Aucun problème à ce niveau' : 'Les problèmes ne se chargent pas'} action={<Button kind="go" onClick={() => (done ? go('/puzzles') : void load())}>{done ? 'Retour aux problèmes' : 'Réessayer'}</Button>}>
           {error === 'vide' ? 'Choisis un autre thème ou un autre niveau.' : done ? undefined : error}
         </Empty>
@@ -112,7 +113,7 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
     <>
     {spar && <Spar {...spar} onClose={() => setSpar(undefined)} />}
     <div className="page" hidden={!!spar}>
-      <Header title={mode === 'classe' ? <span className="num">Classement {rating}</span> : TITLES[mode]} parent="/puzzles" actions={mode === 'classe' && phase.k === 'joue' ? <span className="timer num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span> : undefined} />
+      <Header title={mode === 'classe' ? <span className="num">Classement {rating}</span> : title} parent="/puzzles" actions={mode === 'classe' && phase.k === 'joue' ? <span className="timer num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span> : undefined} />
       <div className="stage">
         <div className="stage-main">
           <Coach compact mood={phase.k === 'juste' ? 'fier' : phase.k === 'rate' ? 'inquiet' : 'pensif'}

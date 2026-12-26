@@ -12,6 +12,7 @@ import { useEngine, useMaia, useRows } from '../lib/hooks';
 import { lineId, pliesFromUcis, saveLine } from '../lib/lines';
 import { useMyBook } from '../lib/myOpenings';
 import { loadBook, type Book } from '../lib/openings';
+import { listOf } from '../lib/router';
 import { moveSound, play } from '../lib/sound';
 import { toast, useApp } from '../lib/state';
 import { MINE } from './Train';
@@ -19,7 +20,7 @@ import { MINE } from './Train';
 export function Openings({ query }: { query: URLSearchParams }) {
   const level = useApp((s) => s.profile.settings.coachLevel);
   const games = useRows('games');
-  const [plies, setPlies] = useState<Ply[]>(() => pliesFromUcis((query.get('coups') ?? '').split(',').filter(Boolean)));
+  const [plies, setPlies] = useState<Ply[]>(() => pliesFromUcis(listOf(query, 'coups')));
   const [idx, setIdx] = useState(plies.length - 1);
   const [side, setSide] = useState<Color>(query.get('cote') === 'black' ? 'black' : 'white');
   const [book, setBook] = useState<Book>();
@@ -110,7 +111,7 @@ export function Openings({ query }: { query: URLSearchParams }) {
           </div>
         </div>
       </div>
-      {save && <SaveSheet plies={plies.slice(0, idx + 1)} name={name?.name ?? 'Ma ligne'} side={side} onClose={() => setSave(false)} />}
+      {save && <SaveSheet plies={plies.slice(0, Math.min(idx + 1, 80))} name={name?.name ?? 'Ma ligne'} side={side} onClose={() => setSave(false)} />}
     </div>
   );
 }

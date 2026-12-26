@@ -1,6 +1,6 @@
 {
   "imports": {
-    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.121.0",
     "chessops/chess": "npm:chessops@0.15.2/chess",
     "chessops/fen": "npm:chessops@0.15.2/fen",
     "chessops/util": "npm:chessops@0.15.2/util"

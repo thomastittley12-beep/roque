@@ -49,6 +49,7 @@ const emailOf = (pseudo: string) => `${pseudo.trim().toLowerCase()}@roque.invali
 const ERRORS: Record<string, string> = {
   pseudo: 'Le pseudo doit avoir de 3 à 20 caractères : lettres sans accent, chiffres, tiret ou soulignement.',
   'mot-de-passe': 'Choisis un mot de passe d’au moins 8 caractères.',
+  'mot-de-passe-actuel': 'Ce n’est pas ton mot de passe actuel.',
   pris: 'Ce pseudo est déjà pris.',
   complet: 'Toutes les places sont prises. Tu peux continuer sans compte : tout reste sur ton appareil.',
   'trop-vite': 'Beaucoup de comptes viennent d’être créés. Réessaie dans une heure.',
@@ -85,21 +86,39 @@ export async function signIn(pseudo: string, password: string): Promise<Session>
   return { userId: data.user.id, pseudo: pseudo.trim().toLowerCase() };
 }
 
+/** Attend, mais pas plus que ce délai. */
+export const atMost = (ms: number, p: Promise<unknown>): Promise<unknown> => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+
+/**
+ * Ferme la session de cet appareil, même si le serveur ne répond pas.
+ * Hors ligne, la bibliothèque insiste 25 secondes avant d'oublier une session périmée : on n'attend pas jusque-là.
+ */
 export async function signOut(): Promise<void> {
   leaving = true;
-  try { await (await supabase()).auth.signOut({ scope: 'local' }); } finally { leaving = false; }
+  await atMost(3000, supabase().then((sb) => sb.auth.signOut({ scope: 'local' })).catch(() => undefined));
+  localStorage.removeItem(KEY);
+  leaving = false;
 }
 
-export async function deleteAccount(): Promise<void> {
+/* Un téléphone resté ouvert ne doit pas suffire pour prendre ou effacer un compte, qu'aucun courriel ne permet de récupérer. */
+
+/** Le serveur vérifie le mot de passe avant d'effacer quoi que ce soit. */
+export async function deleteAccount(password: string): Promise<void> {
   const sb = await supabase();
   const { data } = await sb.auth.getSession();
   if (!data.session) throw new Error('Reconnecte-toi avant de supprimer ton compte.');
-  await call({ action: 'supprimer' }, data.session.access_token);
+  await call({ action: 'supprimer', password }, data.session.access_token);
   await signOut();
 }
 
-export async function changePassword(password: string): Promise<void> {
+export async function changePassword(current: string, password: string): Promise<void> {
   if (password.length < 8) throw new Error(ERRORS['mot-de-passe']);
-  const { error } = await (await supabase()).auth.updateUser({ password });
+  const me = storedSession();
+  if (!me) throw new Error('Reconnecte-toi avant de changer ton mot de passe.');
+  const { auth } = await supabase();
+  const known = await auth.signInWithPassword({ email: emailOf(me.pseudo), password: current });
+  if (known.error) throw new Error(known.error.code === 'invalid_credentials' ? ERRORS['mot-de-passe-actuel'] : 'Vérification impossible pour le moment. Réessaie dans un instant.');
+  // Le serveur revérifie « current_password » quand le projet Supabase l'exige.
+  const { error } = await auth.updateUser({ password, current_password: current });
   if (error) throw new Error(error.code === 'same_password' ? 'C’est déjà ton mot de passe.' : 'Changement impossible pour le moment.');
 }

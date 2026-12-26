@@ -3,12 +3,12 @@ import { CloudCheck, CloudOff, Download, KeyRound, LogOut, RefreshCw, Trash2, Us
 import { FriendFace } from '../components/BotFace';
 import { Sign } from '../components/Sign';
 import { Button, Coach, Page, Sheet } from '../components/ui';
-import { changePassword, deleteAccount, signOut } from '../lib/db/account';
-import { TABLES, all, dirtyRows, wipe } from '../lib/db/local';
+import { atMost, changePassword, deleteAccount } from '../lib/db/account';
+import { TABLES, all, unsent } from '../lib/db/local';
 import { plural } from '../lib/format';
 import { stopFriends, useName } from '../lib/friends/store';
 import { go } from '../lib/router';
-import { syncNow, toast, useApp } from '../lib/state';
+import { freeData, startOver, syncNow, toast, useApp } from '../lib/state';
 
 export function Account() {
   const session = useApp((s) => s.session);
@@ -33,15 +33,13 @@ function Connected() {
   const [busy, setBusy] = useState(false);
   const leave = async () => {
     setBusy(true);
-    await syncNow();
-    const left = (await Promise.all(TABLES.map((t) => dirtyRows(t)))).reduce((n, r) => n + r.length, 0);
+    // Un serveur qui ne répond pas ne doit pas empêcher de partir.
+    await atMost(10_000, syncNow());
+    const left = await unsent();
     if (left && !confirm(`${plural(left, 'élément n’est', 'éléments ne sont')} pas encore sur ton compte. Te déconnecter les effacerait. Continuer ?`)) { setBusy(false); return; }
     stopFriends();
     useApp.setState({ session: undefined });
-    await signOut();
-    await wipe();
-    location.hash = '/';
-    location.reload();
+    await startOver();
   };
   const status = { local: 'En attente', envoi: 'Synchronisation…', ok: 'Tout est à jour', attente: 'Hors ligne, je réessaierai', erreur: 'La synchronisation a échoué' }[sync.status];
   return (
@@ -66,35 +64,44 @@ function Connected() {
 }
 
 function Password({ onClose }: { onClose: () => void }) {
+  const [old, setOld] = useState('');
   const [v, setV] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    try { await changePassword(v); toast('Mot de passe changé', 'ok'); onClose(); } catch (x) { setError(message(x)); }
+    setBusy(true); setError(undefined);
+    try { await changePassword(old, v); toast('Mot de passe changé', 'ok'); onClose(); } catch (x) { setError(message(x)); setBusy(false); }
   };
   return (
-    <Sheet title="Nouveau mot de passe" onClose={onClose}>
+    <Sheet title="Changer de mot de passe" onClose={onClose}>
       <form className="form" onSubmit={save}>
-        <label>Mot de passe<input type="password" value={v} onChange={(e) => setV(e.target.value)} autoComplete="new-password" maxLength={72} /></label>
+        <label>Mot de passe actuel<input type="password" value={old} onChange={(e) => setOld(e.target.value)} autoComplete="current-password" maxLength={72} /></label>
+        <label>Nouveau mot de passe<input type="password" value={v} onChange={(e) => setV(e.target.value)} autoComplete="new-password" maxLength={72} /></label>
         {error && <p className="err" role="alert">{error}</p>}
-        <Button kind="go" big wide type="submit">Enregistrer</Button>
+        <Button kind="go" big wide type="submit" disabled={busy || !old}>{busy ? 'Un instant…' : 'Enregistrer'}</Button>
       </form>
     </Sheet>
   );
 }
 
 function Delete({ onClose }: { onClose: () => void }) {
+  const [v, setV] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const run = async () => {
-    setBusy(true);
-    try { await deleteAccount(); useApp.setState({ session: undefined, sync: { status: 'local' } }); toast('Compte supprimé'); onClose(); } catch (x) { setError(message(x)); setBusy(false); }
+  const run = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setError(undefined);
+    try { await deleteAccount(v); await freeData(); useApp.setState({ session: undefined, sync: { status: 'local' } }); toast('Compte supprimé'); onClose(); } catch (x) { setError(message(x)); setBusy(false); }
   };
   return (
     <Sheet title="Supprimer ton compte ?" onClose={onClose}>
-      <p>Tes données en ligne seront effacées pour de bon. Celles de cet appareil restent.</p>
-      {error && <p className="err" role="alert">{error}</p>}
-      <div className="btns"><Button onClick={onClose}>Annuler</Button><Button kind="danger" disabled={busy} onClick={() => void run()}>Supprimer</Button></div>
+      <form className="form" onSubmit={run}>
+        <p>Tes données en ligne seront effacées pour de bon. Celles de cet appareil restent.</p>
+        <label>Mot de passe<input type="password" value={v} onChange={(e) => setV(e.target.value)} autoComplete="current-password" maxLength={72} /></label>
+        {error && <p className="err" role="alert">{error}</p>}
+        <div className="btns"><Button onClick={onClose}>Annuler</Button><Button kind="danger" type="submit" disabled={busy || !v}>Supprimer</Button></div>
+      </form>
     </Sheet>
   );
 }

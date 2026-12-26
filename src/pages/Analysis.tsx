@@ -4,7 +4,7 @@ import { Board, type Arrow } from '../components/Board';
 import { ClsIcon } from '../components/clsIcon';
 import { EvalBar, EvalPill, Nav } from '../components/game';
 import { Button, Coach, Header, IconButton, Segmented, Sheet } from '../components/ui';
-import { INITIAL_FEN, epdOfFen, isValidFen, moveNumber, other, parseGame, plyColor, posFromFen, sanLine, type Color } from '../lib/chess/core';
+import { INITIAL_FEN, cleanFen, epdOfFen, moveNumber, other, parseGame, plyColor, posFromFen, sanLine, type Color } from '../lib/chess/core';
 import { explainMove } from '../lib/chess/explain';
 import { showSan } from '../lib/chess/french';
 import { addLine, addMove, cut, endOf, pathOf, promote, rootOf, toPgn, tokens, type Node } from '../lib/chess/tree';
@@ -13,15 +13,14 @@ import { useEngine } from '../lib/hooks';
 import { loadBook, type Book } from '../lib/openings';
 import { CLASSES } from '../lib/review/classes';
 import { classify, type PosEval } from '../lib/review/classify';
-import { go } from '../lib/router';
+import { go, listOf } from '../lib/router';
 import { moveSound, play } from '../lib/sound';
 import { toast, useApp } from '../lib/state';
 
 export function Analysis({ query }: { query: URLSearchParams }) {
-  const asked = query.get('fen');
-  const start = asked && isValidFen(asked) ? asked : INITIAL_FEN;
+  const start = cleanFen(query.get('fen') ?? '') ?? INITIAL_FEN;
   const [root, setRoot] = useState<Node>(() => rootOf(start));
-  const [cur, setCur] = useState<Node>(() => { addLine(root, (query.get('coups') ?? '').split(',').filter(Boolean)); return root; });
+  const [cur, setCur] = useState<Node>(() => { addLine(root, listOf(query, 'coups')); return root; });
   const [side, setSide] = useState<Color>(query.get('cote') === 'black' ? 'black' : 'white');
   const [sheet, setSheet] = useState(false);
   const [book, setBook] = useState<Book>();
@@ -118,7 +117,8 @@ function Options({ fen, pgn, side, onSide, onClose, onPlay, canPlay, onPromote, 
   };
   const load = () => {
     const t = text.trim();
-    if (isValidFen(t)) { onLoad(rootOf(t)); return; }
+    const fen = cleanFen(t);
+    if (fen) { onLoad(rootOf(fen)); return; }
     try {
       const g = parseGame(t);
       if (!g.plies.length) throw new Error();

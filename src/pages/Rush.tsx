@@ -21,7 +21,7 @@ const TIME: Partial<Record<RunMode, number>> = { rush3: 180, rush5: 300, battle:
 const NAMES: Partial<Record<RunMode, string>> = { rush3: '3 minutes', rush5: '5 minutes', survie: 'Survie', battle: 'Duel' };
 
 export function Rush({ mode: raw }: { mode?: string }) {
-  const mode = (raw && raw in NAMES ? raw : 'rush3') as RunMode;
+  const mode = (raw && Object.hasOwn(NAMES, raw) ? raw : 'rush3') as RunMode;
   const rating = useApp((s) => s.profile.puzzle.rating);
   const [stage, setStage] = useState<'pret' | 'joue' | 'fini'>('pret');
   const [pack, setPack] = useState<Puzzle[]>();

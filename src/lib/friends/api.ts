@@ -16,6 +16,7 @@ const WHY: Record<string, string> = {
   'deja-amis': 'Vous êtes déjà amis.',
   'plus-tard': 'Pas possible aujourd’hui. Demande-lui de t’ajouter, ou réessaie demain.',
   trop: 'Tu as atteint la limite. Fais un peu de ménage d’abord.',
+  'trop-vite': 'Tu as lancé beaucoup de défis. Réessaie dans une heure.',
   'pas-amis': 'Vous n’êtes plus amis.',
   demande: 'Cette demande n’existe plus.',
   introuvable: 'Cette partie n’existe plus.',

@@ -1,12 +1,14 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { csp } from './scripts/csp';
 import { espaces } from './scripts/espaces';
 
 export default defineConfig({
   base: './',
   plugins: [
     espaces(),
+    csp(),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
