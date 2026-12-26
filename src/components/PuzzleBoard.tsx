@@ -76,6 +76,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   useImperativeHandle(ref, () => ({
     hint: (l) => setHint(l),
     retry: () => {
+      // Chaque nouvel essai doit pouvoir annoncer son résultat.
+      done.current = false;
       const p = s.plies.at(-1)!;
       setView({ fen: p.fen, last: p.uci }); setS({ ...s, status: 'joue' }); setHint(0); setOpen(true);
     },

@@ -83,6 +83,8 @@ export function PuzzleSolve({ mode, query }: { mode: string; query: URLSearchPar
     if (ok) return;
     const at = before.plies.at(-1)!;
     wrong.current = { fen: at.fen, me: before.me, last: at.uci, mine: uci, best: expectedMove(before) };
+    // L'explication d'un essai précédent ne doit pas s'afficher sur celui-ci.
+    miss.current?.abort();
     const c = new AbortController();
     miss.current = c;
     void explainMiss(before, uci, c.signal).then((why) => { if (!c.signal.aborted) setPhase((p) => (p.k === 'rate' ? { ...p, why } : p)); }, () => undefined);
