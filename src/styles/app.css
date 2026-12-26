@@ -360,7 +360,7 @@ h3 + .chips { margin-top: 8px; }
 .lead { font-size: 17.5px; line-height: 1.45; }
 .lesson .card p { color: var(--ink2); }
 .lesson .content { container-type: size; }
-.content > .example { display: grid; gap: 8px; max-width: max(200px, 100cqh - 160px); }
+.content > .example { display: grid; gap: 8px; max-width: max(340px, 100cqh - 460px); }
 .example .board { border-radius: 4px; }
 .op-name { display: flex; align-items: center; gap: 9px; padding: 4px 12px 10px; min-height: 40px; } .op-name b { font: 700 17px/1.2 var(--display); min-width: 0; } .op-name small { margin-left: auto; white-space: nowrap; }
 .op .row { min-height: 46px; padding: 7px 12px; } .op-san { flex: none; min-width: 56px; font: 700 17px/1 var(--display); } .op p { padding: 16px; }
@@ -464,7 +464,8 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
   }
   .stage-main {
     display: contents;
-    --available: min(100cqh, 100cqw - var(--gap) - var(--panel));
+    /* Un peu d'air autour du plateau sur grand écran, rien à perdre sur un téléphone couché. */
+    --available: min(100cqh - clamp(0px, 16cqh - 64px, 120px), 100cqw - var(--gap) - var(--panel));
   }
   .stage-main > * { grid-column: 2; min-width: 0; max-width: none; }
   .stage-main > :is(.board, :has(> .board)) {
@@ -479,14 +480,22 @@ dialog.sheet::backdrop { background: rgba(12, 10, 8, .6); }
   .stage-main > .player { padding-inline: 0; }
   .moves { flex-direction: column; overflow: hidden auto; flex: 1; padding: 6px; min-height: 44px; scrollbar-width: thin; }
   .moves li { display: grid; grid-template-columns: 38px 1fr 1fr; }
-  .content > .example {
-    --panel: clamp(260px, 30vw, 360px);
-    max-width: calc(100cqh + var(--panel) + 8px);
-    grid-template-columns: minmax(0, 1fr) var(--panel); grid-template-rows: auto 1fr;
-    align-items: start;
+  /* Leçon : plateau à gauche, tout le texte à droite, visibles ensemble. */
+  .lesson .content {
+    --panel: clamp(260px, 30vw, 440px);
+    display: grid; grid-template-columns: max-content minmax(0, var(--panel));
+    grid-template-rows: repeat(7, auto) minmax(0, 1fr);
+    justify-content: center; align-items: start; gap: 12px clamp(12px, 1.5vw, 24px);
+    padding-block: 8px;
   }
-  .example .board { grid-area: 1 / 1 / -1 / 2; }
-  .example .btns { align-self: end; }
+  .lesson .content > *, .example > * { grid-column: 2; min-width: 0; max-width: none; }
+  .content > .example { display: contents; }
+  /* Garde la place du plateau pendant que l'exemple se charge. */
+  .lesson .content:not(:has(> .empty))::before { content: ''; }
+  .lesson .content::before, .example > .board {
+    grid-area: 1 / 1 / -1 / 2; position: sticky; top: 0;
+    width: min(100cqh - clamp(0px, 16cqh - 64px, 120px), 100cqw - var(--panel) - clamp(12px, 1.5vw, 24px));
+  }
 }
 @media (min-width: 560px) and (orientation: landscape) and (max-height: 500px) {
   .stage { --panel: clamp(268px, 46vw, 340px); }

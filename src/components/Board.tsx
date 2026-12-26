@@ -9,6 +9,7 @@ import { legalMove, posFromFen, uciOf, type Color } from '../lib/chess/core';
 import type { Cls } from '../lib/review/classes';
 import { useApp } from '../lib/state';
 import { clsSvg } from './clsIcon';
+import { bendKnightArrows } from './knightArrow';
 
 export type Brush = 'bon' | 'idee' | 'menace' | 'doute';
 export interface Arrow { from: string; to?: string; brush: Brush; width?: number }
@@ -93,17 +94,19 @@ export function Board(p: BoardProps) {
       highlight: { lastMove: true, check: true },
       disableContextMenu: true,
       blockTouchScroll: true,
-      drawable: { enabled: true, brushes: BRUSHES, eraseOnClick: true },
+      // Sans aimantation : une flèche peut relier n'importe quelles cases, pas seulement un coup possible.
+      drawable: { enabled: true, brushes: BRUSHES, eraseOnClick: true, defaultSnapToValidMove: false },
       events: { select: (k) => cur.current.onSquare?.(k) },
     });
     a.state.movable.events.after = handle;
     api.current = a;
     // Chessground garde la position de l'échiquier en mémoire : on la relit à chaque toucher, au cas où la page a bougé.
     const box = el.current!;
+    const unbend = bendKnightArrows(box);
     const fresh = () => a.state.dom.bounds.clear();
     box.addEventListener('touchstart', fresh, { capture: true, passive: true });
     box.addEventListener('mousedown', fresh, { capture: true });
-    return () => { box.removeEventListener('touchstart', fresh, { capture: true }); box.removeEventListener('mousedown', fresh, { capture: true }); a.destroy(); api.current = undefined; };
+    return () => { unbend(); box.removeEventListener('touchstart', fresh, { capture: true }); box.removeEventListener('mousedown', fresh, { capture: true }); a.destroy(); api.current = undefined; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
